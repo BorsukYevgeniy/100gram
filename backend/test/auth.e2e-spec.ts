@@ -360,7 +360,7 @@ describe('AuthController (e2e)', () => {
         .expect(204);
     });
 
-    it('401 UNAUTHORIZED - Should return 401 code because client is unauthorized', async () => {
+    it('POST /auth/logout-all - 401 UNAUTHORIZED - Should return 401 code because client is unauthorized', async () => {
       const { body } = await request(app.getHttpServer())
         .post('/auth/logout-all')
         .set('Cookie', 'access_token=1')
