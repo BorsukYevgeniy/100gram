@@ -276,11 +276,11 @@ describe('ChatAvatarController (e2e)', () => {
       expect(chat.avatarName).toBeNull();
     });
 
-    it('DELETE /chats/:chatId/avatar - 400 BAD REQUEST - Should return 400 if chat has no avatar', async () => {
+    it('DELETE /chats/:chatId/avatar - 409 CONFLICT - Should return 400 if chat has no avatar', async () => {
       await request(app.getHttpServer())
         .delete(`/chats/${groupChatId}/avatar`)
         .set('Cookie', [`access_token=${ownerAccessToken}`])
-        .expect(400);
+        .expect(409);
     });
   });
 

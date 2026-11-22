@@ -367,6 +367,7 @@ describe('ChatController (e2e)', () => {
         allowedReactions: [],
         lastMessageId: null,
         avatarName: null,
+        wallpaperName: null,
       });
       groupChatId = body.id;
       groupInviteToken = body.inviteToken;
@@ -395,6 +396,7 @@ describe('ChatController (e2e)', () => {
         lastMessageId: null,
         avatarName: null,
         allowedReactions: [],
+        wallpaperName: null,
       });
 
       publicGroupId = body.id;
@@ -609,6 +611,7 @@ describe('ChatController (e2e)', () => {
         title: 'Updated channel',
         visibility: Visibility.PRIVATE,
         allowedReactions: [],
+        wallpaperName: null,
       });
     });
   });

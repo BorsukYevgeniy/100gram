@@ -204,11 +204,11 @@ describe('UserAvatarController (e2e)', () => {
         .expect(204);
     });
 
-    it('DELETE /users/:userId/avatar - 400 BAD REQUEST - Should return 400 code because user has no avatar', async () => {
+    it('DELETE /users/:userId/avatar - 409 CONFLICT - Should return 400 code because user has no avatar', async () => {
       await request(app.getHttpServer())
         .delete(`/users/${userId}/avatar`)
         .set('Cookie', [`access_token=${adminAccessToken}`])
-        .expect(400);
+        .expect(409);
     });
   });
 
@@ -221,11 +221,11 @@ describe('UserAvatarController (e2e)', () => {
       expect(body).toEqual(unauthorizedResponse);
     });
 
-    it('DELETE /users/me/avatar - 400 BAD REQUEST - Should return 400 code because user has no avatar', async () => {
+    it('DELETE /users/me/avatar - 409 CONFLICT - Should return 400 code because user has no avatar', async () => {
       await request(app.getHttpServer())
         .delete('/users/me/avatar')
         .set('Cookie', [`access_token=${userAccessToken}`])
-        .expect(400);
+        .expect(409);
     });
 
     it('DELETE /users/me/avatar - 204 NOT CONTENT - Should delete my avatar', async () => {
