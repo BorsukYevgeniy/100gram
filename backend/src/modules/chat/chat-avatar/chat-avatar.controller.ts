@@ -19,13 +19,13 @@ import { ChatAvatarControllerDocs } from './docs/chat-avatar-controller-docs';
 import { ChatAvatarRoutes } from './docs/chat-avatar-routes-docs';
 
 @ChatAvatarControllerDocs()
-@Controller('chats/:chatId')
+@Controller('chats/:chatId/avatar')
 @UseGuards(VerifiedUserGuard)
 export class ChatAvatarController {
   constructor(private readonly chatAvatarService: ChatAvatarService) {}
 
   @ChatAvatarRoutes.UpdateAvatar()
-  @Patch('avatar')
+  @Patch()
   @UseInterceptors(AvatarInterceptor)
   async updateAvatar(
     @Param('chatId', ParseIntPipe) chatId: number,
@@ -36,7 +36,7 @@ export class ChatAvatarController {
   }
 
   @ChatAvatarRoutes.DeleteChatAvatar()
-  @Delete('avatar')
+  @Delete()
   @HttpCode(HttpStatus.NO_CONTENT)
   async deleteAvatar(
     @Param('chatId', ParseIntPipe) chatId: number,

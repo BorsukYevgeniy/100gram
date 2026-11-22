@@ -14,7 +14,7 @@ export class ChatAvatarRoutes {
         summary: 'Update current chat avatar',
         description: 'Upload a new avatar image for the chat',
       }),
-      ApiAvatarUploadDocs('Avatar image file'),
+      ApiAvatarUploadDocs('Chat avatar image file'),
       ApiOkResponse({ description: 'Avatar updated successfully' }),
     );
   }

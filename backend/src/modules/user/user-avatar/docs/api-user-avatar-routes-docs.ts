@@ -19,7 +19,7 @@ export class ApiUserAvatarRoutesDocs {
         summary: 'Update current user avatar',
         description: 'Upload a new avatar image for the authenticated user',
       }),
-      ApiAvatarUploadDocs('Avatar image file'),
+      ApiAvatarUploadDocs('User avatar image file'),
       ApiOkResponse({ description: 'Avatar updated successfully' }),
     );
   }
