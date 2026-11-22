@@ -10,7 +10,7 @@ import {
   UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
-import { AvatarInterceptor } from '../../../common/interceptor/avatar.interceptor';
+import { AvatarInterceptor } from '../../../common/interceptor';
 import { AccessTokenPayload } from '../../../common/types';
 import { CurrentUser } from '../../auth/decorator/current-user.decorator';
 import { AdminGuard } from '../../auth/guards/admin.guard';

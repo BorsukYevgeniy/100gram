@@ -10,7 +10,7 @@ import {
   UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
-import { ImageInterceptor } from '../../../common/interceptor/image.interceptor';
+import { WallpaperInterceptor } from '../../../common/interceptor';
 import { AccessTokenPayload } from '../../../common/types';
 import { CurrentUser } from '../../auth/decorator/current-user.decorator';
 import { VerifiedUserGuard } from '../../auth/guards/verified-user.guard';
@@ -22,7 +22,7 @@ export class ChatWallpaperController {
   constructor(private readonly chatWallpaperService: ChatWallpaperService) {}
 
   @Patch()
-  @UseInterceptors(ImageInterceptor('wallpaper'))
+  @UseInterceptors(WallpaperInterceptor)
   async setWallpaper(
     @Param('chatId', ParseIntPipe) chatId: number,
     @UploadedFile() wallpaper: Express.Multer.File,

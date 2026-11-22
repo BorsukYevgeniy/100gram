@@ -1,20 +1,3 @@
-import { BadRequestException } from '@nestjs/common';
-import { FileInterceptor } from '@nestjs/platform-express';
+import { ImageInterceptor } from './image.interceptor';
 
-import { extname } from 'path';
-
-export const AvatarInterceptor = FileInterceptor('avatar', {
-  limits: {
-    fileSize: 7 * 1024 * 1024, // 7 MegeBytes
-  },
-
-  fileFilter(req, file, callback) {
-    if (
-      ['.png', '.jpg', '.jpeg', '.svg'].includes(extname(file.originalname))
-    ) {
-      callback(null, true);
-    } else {
-      callback(new BadRequestException('Invalid file extension'), false);
-    }
-  },
-});
+export const AvatarInterceptor = ImageInterceptor('avatar');
