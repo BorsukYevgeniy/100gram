@@ -27,6 +27,7 @@ async function bootstrap() {
     .setDescription('The 100Gram REST API description')
     .setVersion('1.0')
     .build();
+
   SwaggerModule.setup(
     'http-docs',
     app,
@@ -38,15 +39,6 @@ async function bootstrap() {
     version: '1.0',
     description: 'The 100Gram WebSocket API',
   });
-  //       `
-  // The 100Gram WebSocket API.
-
-  // Authentication:
-  // A valid access_token cookie must be sent during the WebSocket handshake.
-  // `,
-  //     )
-  //     .setVersion('1.0')
-  //     .build();
 
   AsyncApiModule.setup('ws-docs', app, asyncApiDoc);
 
