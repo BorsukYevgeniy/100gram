@@ -61,6 +61,12 @@ export type ChatMessage = {
   reactions: MessageReactionSummary;
 };
 
+export type SavedMessageRecord = {
+  userId: number;
+  messageId: number;
+  savedAt: string;
+};
+
 export type MessageReactionSummary = {
   like: ReactionSummary;
   dislike: ReactionSummary;

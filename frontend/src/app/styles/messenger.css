@@ -166,6 +166,100 @@
   font-size: 18px;
 }
 
+.messenger-saved-messages {
+  min-height: 0;
+  flex: 1;
+  display: grid;
+  align-content: start;
+  gap: 10px;
+  overflow-y: auto;
+  padding: 20px clamp(14px, 5vw, 66px);
+}
+
+.messenger-saved-message {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid #29313d;
+  border-radius: 10px;
+  background: #141a22;
+}
+
+.messenger-saved-message-content {
+  min-width: 0;
+  flex: 1;
+  display: grid;
+  gap: 5px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #dfe1e7;
+  cursor: pointer;
+  text-align: left;
+}
+
+.messenger-saved-message-content:disabled {
+  cursor: default;
+}
+
+.messenger-saved-message-content strong,
+.messenger-saved-message-content span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.messenger-saved-message-content strong {
+  color: #d5f4a5;
+  font-size: 12px;
+}
+
+.messenger-saved-message-content span {
+  color: #c5cbd2;
+  font-size: 13px;
+}
+
+.messenger-saved-message-content time {
+  color: #929baa;
+  font-size: 10px;
+}
+
+.messenger-saved-message-remove,
+.messenger-saved-load-more {
+  flex: 0 0 auto;
+  padding: 7px 10px;
+  border: 1px solid #303a45;
+  border-radius: 7px;
+  background: #1b222c;
+  color: #c5cbd2;
+  cursor: pointer;
+  font-size: 11px;
+}
+
+.messenger-saved-message-remove:hover:not(:disabled),
+.messenger-saved-load-more:hover:not(:disabled) {
+  border-color: #9dc95f;
+  color: #d5f4a5;
+}
+
+.messenger-saved-message-remove:disabled,
+.messenger-saved-load-more:disabled {
+  cursor: wait;
+  opacity: 0.55;
+}
+
+.messenger-saved-load-more {
+  justify-self: center;
+  min-width: 140px;
+}
+
+.messenger-saved-status {
+  color: #929baa;
+  font-size: 12px;
+  text-align: center;
+}
+
 .messenger-folder-form {
   display: grid;
   gap: 7px;

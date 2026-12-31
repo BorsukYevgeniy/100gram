@@ -20,6 +20,8 @@ type ChatMessageListProps = {
 	editingMessageId: number | null;
 	editText: string;
 	pendingReactionMessageIds: Set<number>;
+	savedMessageIds: Set<number>;
+	pendingSavedMessageIds: Set<number>;
 	availableReactionOptions: ReactionOption[];
 	onUpdateMessage: (event: FormEvent<HTMLFormElement>) => void;
 	onEditTextChange: (value: string) => void;
@@ -28,6 +30,7 @@ type ChatMessageListProps = {
 	onDelete: (messageId: number) => void;
 	onDeleteForMe: (messageId: number) => void;
 	onTogglePin: (message: ChatMessage) => void;
+	onToggleSaved: (message: ChatMessage) => void;
 	pendingPinnedMessageIds: Set<number>;
 	onToggleReaction: (message: ChatMessage, reaction: Reaction) => void;
 	onOpenUserProfile: (userId: number) => void;
@@ -80,6 +83,8 @@ export default function ChatMessageList({
 	editText,
 	pendingReactionMessageIds,
 	pendingPinnedMessageIds,
+	savedMessageIds,
+	pendingSavedMessageIds,
 	availableReactionOptions,
 	onUpdateMessage,
 	onEditTextChange,
@@ -88,6 +93,7 @@ export default function ChatMessageList({
 	onDelete,
 	onDeleteForMe,
 	onTogglePin,
+	onToggleSaved,
 	onToggleReaction,
 	onOpenUserProfile,
 	onNavigateToMessage,
@@ -351,6 +357,19 @@ export default function ChatMessageList({
 													}}
 												>
 													{message.isPinned ? 'Відкріпити' : 'Прикріпити'}
+												</button>
+												<button
+													type="button"
+													role="menuitem"
+													disabled={pendingSavedMessageIds.has(message.id)}
+													onClick={() => {
+														setOpenDeleteMenuId(null);
+														onToggleSaved(message);
+													}}
+												>
+													{savedMessageIds.has(message.id)
+														? 'Прибрати зі збережених'
+														: 'Зберегти повідомлення'}
 												</button>
 												{isOwnMessage && (
 													<button

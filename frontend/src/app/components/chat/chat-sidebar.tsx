@@ -17,6 +17,8 @@ type ChatSidebarProps = {
 	folders: ChatFolder[];
 	selectedFolderId: number | null;
 	selectedChatId: number | null;
+	showSavedMessages: boolean;
+	savedMessagesCount: number;
 	showCreateForm: boolean;
 	chatSearch: string;
 	creationMode: ChatCreationMode;
@@ -45,6 +47,7 @@ type ChatSidebarProps = {
 	onToggleChatPin: (chatId: number) => void;
 	onLeaveChat: (chatId: number) => void;
 	onSelectFolder: (folderId: number | null) => void;
+	onSelectSavedMessages: () => void;
 	onCreateFolder: (name: string) => void;
 	onRenameFolder: (folderId: number, name: string) => void;
 	onDeleteFolder: (folderId: number) => void;
@@ -57,6 +60,8 @@ export default function ChatSidebar({
 	folders,
 	selectedFolderId,
 	selectedChatId,
+	showSavedMessages,
+	savedMessagesCount,
 	showCreateForm,
 	chatSearch,
 	creationMode,
@@ -85,6 +90,7 @@ export default function ChatSidebar({
 	onToggleChatPin,
 	onLeaveChat,
 	onSelectFolder,
+	onSelectSavedMessages,
 	onCreateFolder,
 	onRenameFolder,
 	onDeleteFolder,
@@ -137,8 +143,16 @@ export default function ChatSidebar({
 			<nav className='messenger-folder-tabs' aria-label='Папки чатів'>
 				<button
 					type='button'
-					className={`messenger-folder-tab${selectedFolderId === null ? ' active' : ''}`}
-					aria-pressed={selectedFolderId === null}
+					className={`messenger-folder-tab${showSavedMessages ? ' active' : ''}`}
+					aria-pressed={showSavedMessages}
+					onClick={onSelectSavedMessages}
+				>
+					Збережені{savedMessagesCount > 0 ? ` · ${savedMessagesCount}` : ''}
+				</button>
+				<button
+					type='button'
+					className={`messenger-folder-tab${selectedFolderId === null && !showSavedMessages ? ' active' : ''}`}
+					aria-pressed={selectedFolderId === null && !showSavedMessages}
 					onClick={() => {
 						setEditingFolderId(null);
 						onSelectFolder(null);

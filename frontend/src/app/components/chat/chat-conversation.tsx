@@ -51,6 +51,8 @@ type ChatConversationProps = {
 	editText: string;
 	pendingReactionMessageIds: Set<number>;
 	pendingPinnedMessageIds: Set<number>;
+	savedMessageIds: Set<number>;
+	pendingSavedMessageIds: Set<number>;
 	availableReactionOptions: ReactionOption[];
 	messageText: string;
 	messageFiles: File[];
@@ -88,6 +90,7 @@ type ChatConversationProps = {
 	onDeleteMessage: (messageId: number) => void;
 	onDeleteForMe: (messageId: number) => void;
 	onTogglePinMessage: (message: ChatMessage) => void;
+	onToggleSavedMessage: (message: ChatMessage) => void;
 	onToggleReaction: (message: ChatMessage, reaction: Reaction) => void;
 	onOpenUserProfile: (userId: number) => void;
 	onNavigateToMessage: (messageId: number) => void;
@@ -131,6 +134,8 @@ export default function ChatConversation({
 	editText,
 	pendingReactionMessageIds,
 	pendingPinnedMessageIds,
+	savedMessageIds,
+	pendingSavedMessageIds,
 	availableReactionOptions,
 	messageText,
 	messageFiles,
@@ -164,6 +169,7 @@ export default function ChatConversation({
 	onDeleteMessage,
 	onDeleteForMe,
 	onTogglePinMessage,
+	onToggleSavedMessage,
 	onToggleReaction,
 	onOpenUserProfile,
 	onNavigateToMessage,
@@ -299,6 +305,8 @@ export default function ChatConversation({
 				editText={editText}
 				pendingReactionMessageIds={pendingReactionMessageIds}
 				pendingPinnedMessageIds={pendingPinnedMessageIds}
+				savedMessageIds={savedMessageIds}
+				pendingSavedMessageIds={pendingSavedMessageIds}
 				availableReactionOptions={availableReactionOptions}
 				onUpdateMessage={onUpdateMessage}
 				onEditTextChange={onEditTextChange}
@@ -307,6 +315,7 @@ export default function ChatConversation({
 				onDelete={onDeleteMessage}
 				onDeleteForMe={onDeleteForMe}
 				onTogglePin={onTogglePinMessage}
+				onToggleSaved={onToggleSavedMessage}
 				onToggleReaction={onToggleReaction}
 				onOpenUserProfile={onOpenUserProfile}
 				onNavigateToMessage={onNavigateToMessage}

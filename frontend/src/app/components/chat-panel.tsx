@@ -14,6 +14,7 @@ import {
 	MessageReaction,
 	PrivateChatSummary,
 	Reaction,
+	SavedMessageRecord,
 } from './chat/chat-types';
 import {
 	fetchPayload,
@@ -30,6 +31,7 @@ import {
 } from './chat/chat-utils';
 import { useChatCreation } from './chat/use-chat-creation';
 import { ReactionSettings, useChatSettings } from './chat/use-chat-settings';
+import SavedMessagesPanel from './chat/saved-messages-panel';
 
 function isFolderSummary(
 	payload: unknown,
@@ -61,10 +63,57 @@ function isFolderDetails(
 	);
 }
 
+function isSavedMessageRecord(payload: unknown): payload is SavedMessageRecord {
+	return (
+		!!payload &&
+		typeof payload === 'object' &&
+		'userId' in payload &&
+		typeof payload.userId === 'number' &&
+		'messageId' in payload &&
+		typeof payload.messageId === 'number' &&
+		'savedAt' in payload &&
+		typeof payload.savedAt === 'string'
+	);
+}
+
+function isSavedMessagesPayload(
+	payload: unknown,
+): payload is {
+	savedMessages: SavedMessageRecord[];
+	nextCursor: number | null;
+	hasMore: boolean;
+	limit: number;
+} {
+	return (
+		!!payload &&
+		typeof payload === 'object' &&
+		'savedMessages' in payload &&
+		Array.isArray(payload.savedMessages) &&
+		payload.savedMessages.every(isSavedMessageRecord) &&
+		'nextCursor' in payload &&
+		(payload.nextCursor === null || typeof payload.nextCursor === 'number') &&
+		'hasMore' in payload &&
+		typeof payload.hasMore === 'boolean' &&
+		'limit' in payload &&
+		typeof payload.limit === 'number'
+	);
+}
+
 export default function ChatPanel() {
 	const [chats, setChats] = useState<ChatSummary[]>([]);
 	const [chatFolders, setChatFolders] = useState<ChatFolder[]>([]);
 	const [selectedFolderId, setSelectedFolderId] = useState<number | null>(null);
+	const [showSavedMessages, setShowSavedMessages] = useState(false);
+	const [savedMessages, setSavedMessages] = useState<SavedMessageRecord[]>([]);
+	const [savedMessagesNextCursor, setSavedMessagesNextCursor] = useState<
+		number | null
+	>(null);
+	const [savedMessagesHasMore, setSavedMessagesHasMore] = useState(false);
+	const [savedMessagesLoading, setSavedMessagesLoading] = useState(false);
+	const [savedMessagesLoaded, setSavedMessagesLoaded] = useState(false);
+	const [pendingSavedMessageIds, setPendingSavedMessageIds] = useState<
+		Set<number>
+	>(() => new Set());
 	const [currentUserId, setCurrentUserId] = useState<number | null>(null);
 	const [selectedChatId, setSelectedChatId] = useState<number | null>(null);
 	const [profileUserId, setProfileUserId] = useState<number | null>(null);
@@ -101,6 +150,7 @@ export default function ChatPanel() {
 	const [socket, setSocket] = useState<Socket | null>(null);
 	const activeChatId = useRef<number | null>(null);
 	const messageNavigationSequence = useRef(0);
+	const pendingSavedNavigation = useRef<ChatMessage | null>(null);
 	const selectedChat = chats.find((chat) => chat.id === selectedChatId);
 	const replyingToMessage =
 		replyTarget?.chatId === selectedChatId ? replyTarget.message : null;
@@ -217,6 +267,7 @@ export default function ChatPanel() {
 						: (chatPayload.chats[0]?.id ?? null),
 				);
 				setConnection('connecting');
+				void loadSavedMessages(null, true);
 			} catch (loadError) {
 				if (!active) return;
 				setConnection('error');
@@ -233,6 +284,55 @@ export default function ChatPanel() {
 			active = false;
 		};
 	}, []);
+
+	async function loadSavedMessages(cursor: number | null, replace: boolean) {
+		setSavedMessagesLoading(true);
+		try {
+			const query = new URLSearchParams({ limit: '50' });
+			if (cursor !== null) query.set('cursor', String(cursor));
+			const payload = await fetchPayload(
+				`/api/controller-api/saved-messages?${query.toString()}`,
+			);
+			if (!isSavedMessagesPayload(payload)) {
+				throw new Error(
+					'Сервер повернув некоректний список збережених повідомлень.',
+				);
+			}
+			setSavedMessages((current) => {
+				const combined = replace
+					? payload.savedMessages
+					: [...current, ...payload.savedMessages];
+				const uniqueMessages = new Map<number, SavedMessageRecord>();
+				for (const item of combined) {
+					uniqueMessages.set(item.messageId, item);
+				}
+				return [...uniqueMessages.values()];
+			});
+			setSavedMessagesNextCursor(payload.nextCursor);
+			setSavedMessagesHasMore(payload.hasMore);
+			setSavedMessagesLoaded(true);
+		} catch (loadError) {
+			setError(
+				loadError instanceof Error
+					? loadError.message
+					: 'Не вдалося завантажити збережені повідомлення.',
+			);
+		} finally {
+			setSavedMessagesLoading(false);
+		}
+	}
+
+	function openSavedMessages() {
+		pendingSavedNavigation.current = null;
+		setShowSavedMessages(true);
+		setSelectedChatId(null);
+		setMessages([]);
+		setShowChatSettings(false);
+		setShowCreateForm(false);
+		if (!savedMessagesLoaded && !savedMessagesLoading) {
+			void loadSavedMessages(null, true);
+		}
+	}
 
 	async function createChatFolder(name: string) {
 		setError(null);
@@ -619,12 +719,20 @@ export default function ChatPanel() {
 					throw new Error('Сервер повернув некоректний список повідомлень.');
 				}
 				if (active) {
-					setMessages(
-						[...payload.messages].reverse().map((message) => ({
-							...message,
-							reactions: message.reactions ?? emptyMessageReactions,
-						})),
-					);
+					let loadedMessages = [...payload.messages].reverse().map((message) => ({
+						...message,
+						reactions: message.reactions ?? emptyMessageReactions,
+					}));
+					const savedTarget = pendingSavedNavigation.current;
+					if (savedTarget?.chatId === chatId) {
+						loadedMessages = upsertMessage(loadedMessages, savedTarget);
+						pendingSavedNavigation.current = null;
+						setMessageNavigationRequest({
+							messageId: savedTarget.id,
+							sequence: ++messageNavigationSequence.current,
+						});
+					}
+					setMessages(loadedMessages);
 				}
 			} catch (loadError) {
 				if (active) {
@@ -648,6 +756,8 @@ export default function ChatPanel() {
 	}, [selectedChatId, socket]);
 
 	function selectChat(chatId: number) {
+		pendingSavedNavigation.current = null;
+		setShowSavedMessages(false);
 		setMessages([]);
 		setMessageFiles([]);
 		setReplyTarget(null);
@@ -656,6 +766,102 @@ export default function ChatPanel() {
 		setShowChatSettings(false);
 		setError(null);
 		setSelectedChatId(chatId);
+	}
+
+	function openSavedMessage(message: ChatMessage) {
+		setSelectedFolderId(null);
+		selectChat(message.chatId);
+		pendingSavedNavigation.current = message;
+	}
+
+	async function toggleSavedMessage(message: ChatMessage) {
+		if (pendingSavedMessageIds.has(message.id)) return;
+		const isSaved = savedMessages.some(
+			(savedMessage) => savedMessage.messageId === message.id,
+		);
+		setPendingSavedMessageIds((current) => new Set(current).add(message.id));
+		try {
+			const response = await fetch(
+				`/api/controller-api/saved-messages/${message.id}`,
+				{ method: isSaved ? 'DELETE' : 'POST' },
+			);
+			const payload: unknown = await response.json().catch(() => null);
+			if (!response.ok) {
+				throw new Error(
+					getErrorMessage(
+						payload,
+						`Не вдалося ${isSaved ? 'прибрати' : 'зберегти'} повідомлення (${response.status}).`,
+					),
+				);
+			}
+			if (isSaved) {
+				setSavedMessages((current) =>
+					current.filter((item) => item.messageId !== message.id),
+				);
+			} else {
+				if (!isSavedMessageRecord(payload)) {
+					throw new Error(
+						'Сервер повернув некоректні дані збереженого повідомлення.',
+					);
+				}
+				setSavedMessages((current) => [
+					payload,
+					...current.filter((item) => item.messageId !== message.id),
+				]);
+			}
+		} catch (saveError) {
+			setError(
+				saveError instanceof Error
+					? saveError.message
+					: 'Не вдалося змінити збережене повідомлення.',
+			);
+		} finally {
+			setPendingSavedMessageIds((current) => {
+				const next = new Set(current);
+				next.delete(message.id);
+				return next;
+			});
+		}
+	}
+
+	async function removeSavedMessage(messageId: number) {
+		const message = messages.find((item) => item.id === messageId);
+		if (message) {
+			await toggleSavedMessage(message);
+			return;
+		}
+		if (pendingSavedMessageIds.has(messageId)) return;
+		setPendingSavedMessageIds((current) => new Set(current).add(messageId));
+		try {
+			const response = await fetch(
+				`/api/controller-api/saved-messages/${messageId}`,
+				{ method: 'DELETE' },
+			);
+			const payload: unknown = await response.json().catch(() => null);
+			if (!response.ok) {
+				throw new Error(
+					getErrorMessage(
+						payload,
+						`Не вдалося прибрати повідомлення зі збережених (${response.status}).`,
+					),
+				);
+			}
+			setSavedMessages((current) =>
+				current.filter((item) => item.messageId !== messageId),
+			);
+		} catch (removeError) {
+			setError(
+				removeError instanceof Error
+					? removeError.message
+					: 'Не вдалося прибрати повідомлення зі збережених.',
+			);
+		} finally {
+			setPendingSavedMessageIds((current) => {
+				const next = new Set(current);
+				next.delete(messageId);
+				return next;
+			});
+		}
 	}
 
 	async function navigateToMessage(messageId: number) {
@@ -1056,7 +1262,7 @@ export default function ChatPanel() {
 
 	return (
 		<main
-			className={`messenger-shell${selectedChatId !== null ? ' has-selection' : ''}`}
+			className={`messenger-shell${selectedChatId !== null || showSavedMessages ? ' has-selection' : ''}`}
 		>
 			<header className="messenger-topbar">
 				<Link className="brand" href="/" aria-label="100gram — на головну">
@@ -1103,6 +1309,8 @@ export default function ChatPanel() {
 					folders={chatFolders}
 					selectedFolderId={selectedFolderId}
 					selectedChatId={selectedChatId}
+					showSavedMessages={showSavedMessages}
+					savedMessagesCount={savedMessages.length}
 					showCreateForm={showCreateForm}
 					chatSearch={chatSearch}
 					creationMode={chatCreation.creationMode}
@@ -1130,7 +1338,11 @@ export default function ChatPanel() {
 					onSelectChat={selectChat}
 					onToggleChatPin={(chatId) => void toggleChatPin(chatId)}
 					onLeaveChat={(chatId) => void chatSettings.leaveChat(chatId)}
-					onSelectFolder={setSelectedFolderId}
+					onSelectFolder={(folderId) => {
+						setShowSavedMessages(false);
+						setSelectedFolderId(folderId);
+					}}
+					onSelectSavedMessages={openSavedMessages}
 					onCreateFolder={(name) => void createChatFolder(name)}
 					onRenameFolder={(folderId, name) =>
 						void renameChatFolder(folderId, name)
@@ -1143,7 +1355,24 @@ export default function ChatPanel() {
 						void updateChatFolder(folderId, chatId, false)
 					}
 				/>
-				<ChatConversation
+				{showSavedMessages ? (
+					<SavedMessagesPanel
+						savedMessages={savedMessages}
+						chats={chats}
+						loading={savedMessagesLoading}
+						hasMore={savedMessagesHasMore}
+						pendingMessageIds={pendingSavedMessageIds}
+						onBack={() => setShowSavedMessages(false)}
+						onLoadMore={() =>
+							void loadSavedMessages(savedMessagesNextCursor, false)
+						}
+						onOpenMessage={openSavedMessage}
+						onRemoveMessage={(messageId) =>
+							void removeSavedMessage(messageId)
+						}
+					/>
+				) : (
+					<ChatConversation
 					chat={selectedChat}
 					chatTitle={selectedChatTitle}
 					connection={displayedConnection}
@@ -1188,6 +1417,10 @@ export default function ChatPanel() {
 					editText={editText}
 					pendingReactionMessageIds={pendingReactionMessageIds}
 					pendingPinnedMessageIds={pendingPinnedMessageIds}
+					savedMessageIds={
+						new Set(savedMessages.map((item) => item.messageId))
+					}
+					pendingSavedMessageIds={pendingSavedMessageIds}
 					availableReactionOptions={availableReactionOptions}
 					messageText={messageText}
 					messageFiles={messageFiles}
@@ -1237,6 +1470,9 @@ export default function ChatPanel() {
 					onDeleteMessage={deleteMessage}
 					onDeleteForMe={(messageId) => void deleteMessageForMe(messageId)}
 					onTogglePinMessage={(message) => void toggleMessagePin(message)}
+					onToggleSavedMessage={(message) =>
+						void toggleSavedMessage(message)
+					}
 					onToggleReaction={(message, reaction) =>
 						void toggleReaction(message, reaction)
 					}
@@ -1252,6 +1488,7 @@ export default function ChatPanel() {
 					onMessageTextChange={setMessageText}
 					onSendMessage={handleSendMessage}
 				/>
+				)}
 			</div>
 			{profileUserId !== null && (
 				<UserProfileDialog

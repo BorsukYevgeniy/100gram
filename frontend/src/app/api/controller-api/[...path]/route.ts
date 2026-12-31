@@ -18,6 +18,16 @@ function getAllowedMethods(path: string[]) {
   if (path.length === 1 && path[0] === "folders") {
     return ["GET", "POST"];
   }
+  if (path.length === 1 && path[0] === "saved-messages") {
+    return ["GET"];
+  }
+  if (
+    path.length === 2 &&
+    path[0] === "saved-messages" &&
+    isPositiveInteger(path[1])
+  ) {
+    return ["POST", "DELETE"];
+  }
   if (
     path.length === 2 &&
     path[0] === "folders" &&
