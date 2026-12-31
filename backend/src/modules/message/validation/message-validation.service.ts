@@ -7,7 +7,7 @@ import { PinoLogger } from 'nestjs-pino';
 import { ChatRole, Role } from '../../../../generated/prisma/enums';
 import { AccessTokenPayload } from '../../../common/types';
 import { ChatMemberRepository } from '../../chat/chat-member/repository/chat-member.repository';
-import { MessageMapperService } from '../mapper/message-mapper.service';
+import { ChatValidationService } from '../../chat/validation/chat-validation.service';
 import { MessageRepository } from '../repository/message.repository';
 import { MessageFiles } from '../types/message.types';
 
@@ -17,7 +17,7 @@ export class MessageValidationService {
     private readonly messageRepo: MessageRepository,
     private readonly chatUserRepo: ChatMemberRepository,
     private readonly logger: PinoLogger,
-    private readonly mapper: MessageMapperService,
+    private readonly chatValidator: ChatValidationService,
   ) {
     this.logger.setContext(MessageValidationService.name);
   }
@@ -108,5 +108,16 @@ export class MessageValidationService {
         'You do not have permission to delete this message',
       );
     }
+  }
+
+  async canAddToSaved(userId: number, messageId: number) {
+    const message = await this.messageRepo.findById(messageId);
+
+    if (!message) {
+      this.logger.warn({ messageId }, 'Message not found');
+      throw new NotFoundException('Message not found');
+    }
+
+    await this.chatValidator.validateChatParticipation(userId, message.chatId);
   }
 }

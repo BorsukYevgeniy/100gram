@@ -11,6 +11,7 @@ import { ConfigModule, ConfigType } from '@nestjs/config';
 import appConfig from './config/app.config';
 import pinoConfig from './config/pino.config';
 import { validationSchema } from './config/schemas/validation.schema';
+import { SavedMessageModule } from './modules/saved-message/saved-message.module';
 
 @Module({
   imports: [
@@ -31,6 +32,7 @@ import { validationSchema } from './config/schemas/validation.schema';
     }),
     FileModule,
     FolderModule,
+    SavedMessageModule,
   ],
 })
 export class AppModule {}

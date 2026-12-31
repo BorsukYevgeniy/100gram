@@ -27,4 +27,23 @@ export class RedisService {
   async expire(key: string, ttlInSeconds: number): Promise<number> {
     return this.redisClient.expire(key, ttlInSeconds);
   }
+  async deleteByPattern(pattern: string): Promise<void> {
+    let cursor = '0';
+
+    do {
+      const [nextCursor, keys] = await this.redisClient.scan(
+        cursor,
+        'MATCH',
+        pattern,
+        'COUNT',
+        1000,
+      );
+
+      cursor = nextCursor;
+
+      if (keys.length > 0) {
+        await this.redisClient.del(...keys);
+      }
+    } while (cursor !== '0');
+  }
 }

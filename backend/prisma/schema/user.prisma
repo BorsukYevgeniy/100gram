@@ -32,6 +32,8 @@ model User {
   blockedBy    BlockedUser[] @relation("Blocked")
 
   folders Folder[]
+
+  savedMessages SavedMessage[]
 }
 
 enum Role {

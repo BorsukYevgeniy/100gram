@@ -1,0 +1,11 @@
+model SavedMessage {
+  userId    Int
+  messageId Int
+
+  savedAt DateTime @default(now())
+
+  user    User    @relation(fields: [userId], references: [id])
+  message Message @relation(fields: [messageId], references: [id])
+
+  @@id([userId, messageId])
+}

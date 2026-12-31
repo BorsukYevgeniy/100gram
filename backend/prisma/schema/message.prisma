@@ -22,4 +22,6 @@ model Message {
   lastOfChat Chat? @relation("LastMessage")
 
   deletedFor User[] @relation("DeletedMessage")
+
+  savedBy SavedMessage[]
 }
