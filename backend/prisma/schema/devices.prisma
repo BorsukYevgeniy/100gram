@@ -1,0 +1,19 @@
+model Device {
+  id Int @id @default(autoincrement())
+
+  ip         String
+  userAgent  String
+  deviceName String?
+  deviceType DeviceType @default(UNKNOWN)
+
+  revokedAt DateTime? @db.Timestamptz()
+
+  users UserDevice[]
+}
+
+enum DeviceType {
+  DESKTOP
+  MOBILE
+  TABLET
+  UNKNOWN
+}

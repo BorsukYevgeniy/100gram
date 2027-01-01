@@ -34,6 +34,7 @@ model User {
   folders Folder[]
 
   savedMessages SavedMessage[]
+  devices       UserDevice[]
 }
 
 enum Role {

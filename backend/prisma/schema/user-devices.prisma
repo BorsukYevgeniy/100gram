@@ -1,0 +1,11 @@
+model UserDevice {
+  userId   Int
+  deviceId Int
+
+  user   User   @relation(fields: [userId], references: [id])
+  device Device @relation(fields: [deviceId], references: [id])
+
+  connectedAt DateTime @default(now()) @db.Timestamptz()
+
+  @@id([userId, deviceId])
+}

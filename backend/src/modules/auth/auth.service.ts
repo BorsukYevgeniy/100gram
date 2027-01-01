@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   Inject,
   Injectable,
   NotFoundException,
@@ -13,10 +14,12 @@ import { JsonWebTokenError } from '@nestjs/jwt';
 import { compare, hash } from 'bcryptjs';
 import { randomInt } from 'crypto';
 import { PinoLogger } from 'nestjs-pino';
-import { User } from '../../../generated/prisma/browser';
+import { Device, User } from '../../../generated/prisma/browser';
 import { Provider, Role } from '../../../generated/prisma/enums';
 import { AccessTokenPayload, TokenPair } from '../../common/types';
 import authConfig from '../../config/auth.config';
+import { DeviceService } from '../device/device.service';
+import { CreateDeviceDto } from '../device/dto/create-device.dto';
 import { TokenService } from '../token/token.service';
 import { UserNoCredOtpVCode } from '../user/types/user.types';
 import { LoginDto } from './dto/login.dto';
@@ -31,65 +34,98 @@ export class AuthService {
     private readonly userService: UserService,
     private readonly tokenService: TokenService,
     private readonly mailService: AuthMailService,
+    private readonly deviceService: DeviceService,
     private readonly logger: PinoLogger,
   ) {
     this.logger.setContext(AuthService.name);
   }
 
-  async register(dto: CreateUserDto): Promise<TokenPair> {
-    const user = await this.userService.findByEmail(dto.email);
+  async register(
+    userDto: CreateUserDto,
+    deviceId: number | null,
+    deviceDto: CreateDeviceDto,
+  ) {
+    const existingUser = await this.userService.findByEmail(userDto.email);
 
-    if (user) {
-      this.logger.warn(
-        { email: dto.email },
-        'Attempt to register already existing user',
-      );
+    if (existingUser) {
       throw new BadRequestException('Invalid data');
     }
 
-    const hashedPassword = await hash(dto.password, this.config.passwordSalt);
+    let device: Device;
 
-    const { id, email, role, verificationCode, isVerified } =
-      await this.userService.create({
-        ...dto,
-        password: hashedPassword,
-      });
+    if (deviceId) {
+      const existingDevice =
+        await this.deviceService.checkDeviceExists(deviceId);
 
-    this.logger.info(
-      { userId: id, email, role },
-      'User registered successfully',
+      if (!existingDevice) {
+        throw new ConflictException('Invalid device ID');
+      }
+
+      device = existingDevice;
+    } else {
+      device = await this.deviceService.createDevice(deviceDto);
+    }
+
+    const hashedPassword = await hash(
+      userDto.password,
+      this.config.passwordSalt,
     );
 
-    this.mailService.sendVerificationMail(email, verificationCode);
+    const user = await this.userService.create({
+      ...userDto,
+      password: hashedPassword,
+    });
 
-    return this.tokenService.generateTokens(id, role, isVerified);
+    await this.deviceService.addDeviceToUser(user.id, device.id);
+
+    this.mailService.sendVerificationMail(user.email, user.verificationCode);
+
+    return {
+      tokens: await this.tokenService.generateTokens(
+        user.id,
+        user.role,
+        user.isVerified,
+      ),
+      deviceId: device.id,
+    };
   }
 
-  async login(dto: LoginDto): Promise<TokenPair> {
+  async login(
+    dto: LoginDto,
+    deviceId: number | null,
+    deviceDto: CreateDeviceDto,
+  ): Promise<TokenPair> {
     const user = await this.userService.findByEmail(dto.email);
 
     if (!user) {
-      this.logger.warn(
-        { email: dto.email },
-        'Attempt to login into non-existent user',
-      );
       throw new BadRequestException('Invalid credentials');
     }
 
     const isPasswordValid = await compare(dto.password, user.password);
 
     if (!isPasswordValid) {
-      this.logger.warn({ userId: user.id }, 'Password not valid');
       throw new BadRequestException('Invalid credentials');
     }
 
+    let device = deviceId
+      ? await this.deviceService.checkDeviceExists(deviceId)
+      : null;
+
+    if (!device) {
+      device = await this.deviceService.createDevice(deviceDto);
+    }
+
+    const deviceLinking = await this.deviceService.checkDeviceLinking(
+      user.id,
+      device.id,
+    );
+
+    if (!deviceLinking) {
+      await this.deviceService.addDeviceToUser(user.id, device.id);
+    }
+
     this.logger.info(
-      {
-        userId: user.id,
-        email: user.email,
-        role: user.role,
-        isVerified: user.isVerified,
-      },
+      { userId: user.id, deviceId: device.id },
       'User logged in successfully',
     );
 

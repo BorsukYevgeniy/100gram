@@ -12,6 +12,7 @@ import appConfig from './config/app.config';
 import pinoConfig from './config/pino.config';
 import { validationSchema } from './config/schemas/validation.schema';
 import { SavedMessageModule } from './modules/saved-message/saved-message.module';
+import { DeviceModule } from './modules/device/device.module';
 
 @Module({
   imports: [
@@ -33,6 +34,7 @@ import { SavedMessageModule } from './modules/saved-message/saved-message.module
     FileModule,
     FolderModule,
     SavedMessageModule,
+    DeviceModule,
   ],
 })
 export class AppModule {}

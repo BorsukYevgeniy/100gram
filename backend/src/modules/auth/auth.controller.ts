@@ -2,8 +2,10 @@ import {
   Body,
   Controller,
   Get,
+  Headers,
   HttpCode,
   HttpStatus,
+  Ip,
   Param,
   ParseUUIDPipe,
   Post,
@@ -13,7 +15,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { ThrottlerGuard } from '@nestjs/throttler';
-import { Response } from 'express';
+import { Request, Response } from 'express';
 import { AccessTokenPayload, AuthRequest, TokenPair } from '../../common/types';
 import { CreateUserDto } from '../user/dto/create-user.dto';
 import { UserNoCredOtpVCode } from '../user/types/user.types';
@@ -52,16 +54,43 @@ export class AuthController {
 
   @AuthRoutesDocs.Register()
   @Post('register')
-  async register(@Body() dto: CreateUserDto, @Res() res: Response) {
-    const tokens = await this.authService.register(dto);
+  async register(
+    @Body() dto: CreateUserDto,
+    @Req() req: Request,
+    @Res() res: Response,
+    @Ip() ip: string,
+    @Headers('user-agent') userAgent: string,
+  ) {
+    const deviceIdFromCookie = Number(req.cookies.device_id) || null;
+
+    const { tokens, deviceId } = await this.authService.register(
+      dto,
+      deviceIdFromCookie,
+      {
+        ip,
+        userAgent,
+      },
+    );
 
     this.setTokenCookie(res, tokens, 201);
+    this.setDeviceIdCookie(res, deviceId);
   }
 
   @AuthRoutesDocs.Login()
   @Post('login')
-  async login(@Body() dto: LoginDto, @Res() res: Response) {
-    const tokens = await this.authService.login(dto);
+  async login(
+    @Body() dto: LoginDto,
+    @Req() req: Request,
+    @Res() res: Response,
+    @Ip() ip: string,
+    @Headers('user-agent') userAgent: string,
+  ) {
+    const deviceId = Number(req.cookies.device_id) || null;
+
+    const tokens = await this.authService.login(dto, deviceId, {
+      ip,
+      userAgent,
+    });
 
     this.setTokenCookie(res, tokens);
   }
@@ -172,5 +201,11 @@ export class AuthController {
   private clearTokenCookie(res: Response) {
     res.clearCookie('access_token');
     res.clearCookie('refresh_token').status(204).end();
+  }
+
+  private setDeviceIdCookie(res: Response, deviceId: number) {
+    res.cookie('device_id', deviceId, {
+      httpOnly: true,
+    });
   }
 }
