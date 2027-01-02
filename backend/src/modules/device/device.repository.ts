@@ -18,9 +18,9 @@ export class DeviceRepository {
     });
   }
 
-  async findDeviceByUserId(id: number) {
-    return this.prisma.device.findUnique({
-      where: { id },
+  async findDeviceByUserId(userId: number) {
+    return this.prisma.device.findFirst({
+      where: { users: { some: { userId } } },
     });
   }
   async findUserDevice(userId: number, deviceId: number) {

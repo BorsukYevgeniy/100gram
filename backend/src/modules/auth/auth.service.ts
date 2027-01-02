@@ -303,17 +303,11 @@ export class AuthService {
     deviceId: number | null,
     deviceDto: CreateDeviceDto,
   ): Promise<User> {
-    const user = await this.userService.findByEmail(googleUser.email);
+    let user = await this.userService.findByEmail(googleUser.email);
 
-    if (user) {
-      this.logger.info(
-        { userId: user.id, role: user.role, isVerified: user.isVerified },
-        'User validated via Google',
-      );
-      return user;
+    if (!user) {
+      user = await this.userService.createGoogleUser(googleUser);
     }
-
-    const createdUser = await this.userService.createGoogleUser(googleUser);
 
     let device = deviceId
       ? await this.deviceService.checkDeviceExists(deviceId)
@@ -324,24 +318,24 @@ export class AuthService {
     }
 
     const deviceLinking = await this.deviceService.checkDeviceLinking(
-      createdUser.id,
+      user.id,
       device.id,
     );
 
     if (!deviceLinking) {
-      await this.deviceService.addDeviceToUser(createdUser.id, device.id);
+      await this.deviceService.addDeviceToUser(user.id, device.id);
     }
 
     this.logger.info(
       {
-        userId: createdUser.id,
-        role: createdUser.role,
-        isVerified: createdUser.isVerified,
+        userId: user.id,
+        role: user.role,
+        isVerified: user.isVerified,
       },
-      'User created and validated via Google',
+      'User validated via Google',
     );
 
-    return createdUser;
+    return user;
   }
 
   async resendVerificationMail(user: AccessTokenPayload) {

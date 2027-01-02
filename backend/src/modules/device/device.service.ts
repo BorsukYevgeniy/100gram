@@ -107,7 +107,7 @@ export class DeviceService {
   }
 
   async findDeviceByUserId(userId: number) {
-    return this.findDeviceByUserId(userId);
+    return this.deviceRepo.findDeviceByUserId(userId);
   }
 
   async revokeAllDevicesAndSessions(userId: number) {

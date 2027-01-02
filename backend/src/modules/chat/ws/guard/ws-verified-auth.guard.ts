@@ -1,33 +1,53 @@
-import { CanActivate, ExecutionContext, Injectable } from '@nestjs/common';
-import { WsException } from '@nestjs/websockets';
-import { TokenService } from '../../../token/token.service';
-
+import {
+  CanActivate,
+  ExecutionContext,
+  ForbiddenException,
+  Injectable,
+  UnauthorizedException,
+} from '@nestjs/common';
+import { parseCookie } from 'cookie';
 import { Socket } from 'socket.io';
+import { DeviceService } from '../../../device/device.service';
+import { TokenService } from '../../../token/token.service';
 
 @Injectable()
 export class WsVerifiedAuthGuard implements CanActivate {
-  constructor(private readonly tokenService: TokenService) {}
+  constructor(
+    private readonly tokenService: TokenService,
+    private readonly device: DeviceService,
+  ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const client = context.switchToWs().getClient<Socket>();
 
-    const cookie = client.handshake.headers.cookie;
-    const deviceId = client.handshake.headers.cookie['device_id'];
+    const cookieHeader = client.handshake.headers.cookie;
 
-    if (!cookie) {
-      throw new WsException('Unauthorized');
+    if (!cookieHeader) {
+      throw new UnauthorizedException('Cookies not provided');
     }
 
-    const accessToken = cookie
-      .split(';')
-      .map((cookie) => cookie.trim())
-      .find((cookie) => cookie.startsWith('access_token='))
-      .split('=')[1];
+    const cookies = parseCookie(cookieHeader);
+
+    const accessToken = cookies['access_token'];
+    const deviceId = Number(cookies['device_id']);
+
+    if (!accessToken) {
+      throw new UnauthorizedException('Access token not provided');
+    }
+
+    if (!Number.isSafeInteger(deviceId) || deviceId <= 0) {
+      throw new UnauthorizedException('Invalid device ID');
+    }
 
     const payload = await this.tokenService.verifyAccessToken(accessToken);
 
-    if (!payload.isVerified) {
-      throw new WsException('Forbidden resource. Please verify your account');
+    const deviceLinking = await this.device.checkDeviceLinking(
+      payload.userId,
+      deviceId,
+    );
+
+    if (!deviceLinking) {
+      throw new ForbiddenException('Device is not linked to user');
     }
 
     client.data.user = payload;
