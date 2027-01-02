@@ -92,6 +92,7 @@ export class DeviceService {
 
     return userDevice;
   }
+
   async revokeDeviceAndSessions(userId: number, deviceId: number) {
     const userDevice = await this.deviceRepo.revokeDeviceFromUser(
       userId,

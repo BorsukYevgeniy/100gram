@@ -13,7 +13,7 @@ import { JsonWebTokenError } from '@nestjs/jwt';
 import { compare, hash } from 'bcryptjs';
 import { randomInt } from 'crypto';
 import { PinoLogger } from 'nestjs-pino';
-import { Device, User } from '../../../generated/prisma/browser';
+import { User } from '../../../generated/prisma/browser';
 import { Provider, Role } from '../../../generated/prisma/enums';
 import { AccessTokenPayload, TokenPair } from '../../common/types';
 import authConfig from '../../config/auth.config';
@@ -52,14 +52,11 @@ export class AuthService {
       throw new BadRequestException('Invalid data');
     }
 
-    let device: Device;
+    let device = deviceId
+      ? await this.deviceService.checkDeviceExists(deviceId)
+      : null;
 
-    if (deviceId) {
-      const existingDevice =
-        await this.deviceService.checkDeviceExists(deviceId);
-
-      device = existingDevice;
-    } else {
+    if (!device) {
       device = await this.deviceService.createDevice(deviceDto);
     }
 
