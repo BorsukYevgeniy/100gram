@@ -25,10 +25,17 @@ export class SessionService {
   async revokeSession(userId: number, deviceId: number) {
     const result = await this.sessionRepo.revokeSession(userId, deviceId);
 
-    this.logger.info(
-      { userId, deviceId, count: result.count },
-      'Session revoked',
-    );
+    if (result.count === 0) {
+      this.logger.warn(
+        { userId, deviceId },
+        'No active session found to revoke',
+      );
+    } else {
+      this.logger.info(
+        { userId, deviceId, count: result.count },
+        'Session revoked',
+      );
+    }
     return result;
   }
 
@@ -63,10 +70,14 @@ export class SessionService {
   async revokeSessionsByUserId(userId: number) {
     const result = await this.sessionRepo.revokeSessionsByUserId(userId);
 
-    this.logger.info(
-      { userId, count: result.count },
-      'All user sessions revoked',
-    );
+    if (result.count === 0) {
+      this.logger.warn({ userId }, 'No active sessions found to revoke');
+    } else {
+      this.logger.info(
+        { userId, count: result.count },
+        'All user sessions revoked',
+      );
+    }
     return result;
   }
 
@@ -83,10 +94,17 @@ export class SessionService {
       newToken,
     );
 
-    this.logger.info(
-      { userId, deviceId, count: result.count },
-      'Session token updated',
-    );
+    if (result.count === 0) {
+      this.logger.warn(
+        { userId, deviceId },
+        'No session found to update token',
+      );
+    } else {
+      this.logger.info(
+        { userId, deviceId, count: result.count },
+        'Session token updated',
+      );
+    }
     return result;
   }
 }

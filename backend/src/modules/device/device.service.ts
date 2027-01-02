@@ -68,7 +68,10 @@ export class DeviceService {
   async checkDeviceExists(id: number): Promise<Device | null> {
     const device = await this.deviceRepo.findDeviceById(id);
 
-    this.logger.debug({ deviceId: id, found: Boolean(device) }, 'Device checked');
+    this.logger.debug(
+      { deviceId: id, found: Boolean(device) },
+      'Device checked',
+    );
     return device;
   }
 

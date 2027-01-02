@@ -8,6 +8,7 @@ export class SessionRepository {
   async getActiveSessionsByUserId(userId: number) {
     return this.prisma.session.findMany({
       where: { userId, revokedAt: null },
+      omit: { refreshToken: true },
     });
   }
 
