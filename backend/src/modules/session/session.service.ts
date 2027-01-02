@@ -20,4 +20,8 @@ export class SessionService {
   async getActiveSessionsByToken(refreshToken: string) {
     return this.sessionRepo.getActiveSessionsByToken(refreshToken);
   }
+
+  async revokeSessionsByUserId(userId: number) {
+    return this.sessionRepo.revokeSessionsByUserId(userId);
+  }
 }

@@ -1,6 +1,7 @@
 import { Inject, UseFilters, UseGuards, UsePipes } from '@nestjs/common';
 import { ConfigType } from '@nestjs/config';
 import {
+  MessageBody,
   OnGatewayConnection,
   OnGatewayDisconnect,
   OnGatewayInit,
@@ -16,7 +17,8 @@ import { WsVerifiedAuthGuard } from '../../chat/ws/guard/ws-verified-auth.guard'
 import WsValidationPipe from '../../chat/ws/pipe/ws-validation.pipe';
 
 import { Socket } from 'socket.io';
-import { SessionService } from '../session.service';
+
+import { OnEvent } from '@nestjs/event-emitter';
 
 @WebSocketGateway({
   cors: {
@@ -40,7 +42,6 @@ export class SessionGateway
     @Inject(appConfig.KEY)
     private readonly appConf: ConfigType<typeof appConfig>,
     private readonly logger: PinoLogger,
-    private readonly session: SessionService,
   ) {}
 
   afterInit() {
@@ -78,18 +79,56 @@ export class SessionGateway
   server: Server;
 
   @SubscribeMessage('revokeSession')
-  async revokeSession(deviceId: number) {
+  async handleRevokeSession(@MessageBody() deviceId: number) {
+    await this.disconnectDevice(deviceId);
+  }
+
+  @OnEvent('session.revoked')
+  async handleDeviceRevoked(payload: { deviceId: number }) {
+    await this.disconnectDevice(payload.deviceId);
+  }
+
+  private async disconnectDevice(deviceId: number) {
     const connections = this.devices.get(deviceId);
 
     if (!connections) return;
 
     for (const client of connections) {
-      await this.session.revokeSession(client.data.userId, deviceId);
-
       client.emit('sessionRevoked', { deviceId });
       client.disconnect(true);
     }
 
     this.devices.delete(deviceId);
+  }
+
+  @SubscribeMessage('revokeAllSessions')
+  async handleRevokeAllSessions(@MessageBody() userId: number) {
+    this.disconnectAllDevicesForUser(userId);
+  }
+
+  @OnEvent('allSessions.revoked')
+  async handleAllSessionsRevoked(payload: { userId: number }) {
+    this.disconnectAllDevicesForUser(payload.userId);
+  }
+
+  private disconnectAllDevicesForUser(userId: number) {
+    for (const [deviceId, connections] of this.devices) {
+      const remaining = new Set<Socket>();
+
+      for (const client of connections) {
+        if (client.data.userId === userId) {
+          client.emit('sessionRevoked', { deviceId });
+          client.disconnect(true);
+        } else {
+          remaining.add(client);
+        }
+      }
+
+      if (remaining.size > 0) {
+        this.devices.set(deviceId, remaining);
+      } else {
+        this.devices.delete(deviceId);
+      }
+    }
   }
 }

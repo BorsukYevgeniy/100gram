@@ -115,11 +115,13 @@ export class AuthController {
     @Res() res: Response,
   ): Promise<void> {
     const refreshTokenCookie = req.cookies.refresh_token;
+    const deviceId = Number(req.cookies.device_id) || null;
 
     if (!refreshTokenCookie)
       throw new UnauthorizedException('Refresh token is missing');
 
-    await this.authService.logout(refreshTokenCookie, user.userId);
+    await this.authService.logout(refreshTokenCookie, user.userId, deviceId);
+
     this.clearTokenCookie(res);
   }
 
@@ -128,10 +130,11 @@ export class AuthController {
   @UseGuards(AuthGuard)
   @HttpCode(HttpStatus.NO_CONTENT)
   async logoutAll(
-    @CurrentUser() user: AccessTokenPayload,
+    @CurrentUser() { userId }: AccessTokenPayload,
+    @Req() req: Request,
     @Res() res: Response,
   ): Promise<void> {
-    await this.authService.logoutAll(user.userId);
+    await this.authService.logoutAll(userId);
     this.clearTokenCookie(res);
   }
 
@@ -149,7 +152,7 @@ export class AuthController {
   @HttpCode(HttpStatus.OK)
   async refresh(@Req() req: AuthRequest, @Res() res: Response): Promise<void> {
     const refreshTokenCookie = req.cookies.refresh_token;
-    const deviceIdCookie = req.cookies.device_id;
+    const deviceIdCookie = Number(req.cookies.device_id) || null;
 
     if (!refreshTokenCookie)
       throw new UnauthorizedException('Refresh token is missing');

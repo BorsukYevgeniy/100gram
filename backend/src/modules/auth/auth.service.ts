@@ -9,6 +9,7 @@ import { CreateUserDto } from '../user/dto/create-user.dto';
 import { UserService } from '../user/user.service';
 
 import { ConfigType } from '@nestjs/config';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 import { JsonWebTokenError } from '@nestjs/jwt';
 import { compare, hash } from 'bcryptjs';
 import { randomInt } from 'crypto';
@@ -36,6 +37,7 @@ export class AuthService {
     private readonly mailService: AuthMailService,
     private readonly deviceService: DeviceService,
     private readonly sessionService: SessionService,
+    private readonly eventEmitter: EventEmitter2,
     private readonly logger: PinoLogger,
   ) {
     this.logger.setContext(AuthService.name);
@@ -174,13 +176,24 @@ export class AuthService {
     return tokens;
   }
 
-  async logout(token: string, userId: number) {
+  async logout(token: string, userId: number, deviceId: number) {
     await this.tokenService.deleteToken(token);
+
+    this.eventEmitter.emit('session.revoked', {
+      userId,
+      deviceId,
+    });
+
     this.logger.info({ userId }, 'User logged out');
   }
 
   async logoutAll(userId: number) {
     await this.tokenService.deleteAllUserTokens(userId);
+
+    this.eventEmitter.emit('allSessions.revoked', {
+      userId,
+    });
+
     this.logger.info({ userId }, 'User logged out from all devices');
   }
 

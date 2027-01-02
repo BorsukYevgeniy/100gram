@@ -40,4 +40,16 @@ export class SessionRepository {
       },
     });
   }
+
+  async revokeSessionsByUserId(userId: number) {
+    return this.prisma.session.updateMany({
+      where: {
+        userId,
+        revokedAt: null,
+      },
+      data: {
+        revokedAt: new Date(),
+      },
+    });
+  }
 }
