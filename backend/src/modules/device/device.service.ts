@@ -79,16 +79,12 @@ export class DeviceService {
     return device;
   }
 
-  async checkDeviceLinking(
-    userId: number,
-    deviceId: number,
-  ): Promise<UserDevice | null> {
+  async checkDeviceLinking(userId: number, deviceId: number) {
     const userDevice = await this.deviceRepo.findUserDevice(userId, deviceId);
 
-    this.logger.debug(
-      { userId, deviceId, linked: Boolean(userDevice) },
-      'User device link checked',
-    );
+    if (!userDevice) {
+      return null;
+    }
 
     if (userDevice.revokedAt) {
       throw new ForbiddenException('Device has been revoked');
@@ -96,7 +92,6 @@ export class DeviceService {
 
     return userDevice;
   }
-
   async revokeDeviceAndSessions(userId: number, deviceId: number) {
     const userDevice = await this.deviceRepo.revokeDeviceFromUser(
       userId,

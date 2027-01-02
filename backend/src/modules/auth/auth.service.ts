@@ -109,11 +109,6 @@ export class AuthService {
       throw new BadRequestException('Invalid credentials');
     }
 
-    this.logger.info(
-      { userId: user.id, deviceId },
-      'User logged in successfully',
-    );
-
     let device = deviceId
       ? await this.deviceService.checkDeviceExists(deviceId)
       : null;
@@ -130,6 +125,11 @@ export class AuthService {
     if (!deviceLinking) {
       await this.deviceService.addDeviceToUser(user.id, device.id);
     }
+
+    this.logger.info(
+      { userId: user.id, deviceId: device.id },
+      'User logged in successfully',
+    );
 
     const tokens = await this.tokenService.generateTokens(
       user.id,
@@ -179,16 +179,27 @@ export class AuthService {
       throw new UnauthorizedException();
     }
 
+    const user = await this.tokenService.verifyRefreshToken(token);
+
+    if (user.userId !== userId) {
+      throw new UnauthorizedException();
+    }
+
+    const session = await this.sessionService.getActiveSessionByUserIdAndToken(
+      userId,
+      token,
+    );
+
+    if (!session || session.deviceId !== deviceId)
+      throw new UnauthorizedException();
+
     await this.tokenService.deleteToken(token);
-    await this.deviceService.revokeDeviceAndSessions(userId, deviceId);
 
     this.logger.info({ userId }, 'User logged out');
   }
 
   async logoutAll(userId: number) {
     await this.tokenService.deleteAllUserTokens(userId);
-
-    await this.deviceService.revokeAllDevicesAndSessions(userId);
 
     this.logger.info({ userId }, 'User logged out from all devices');
   }

@@ -12,6 +12,13 @@ export class SessionRepository {
     });
   }
 
+  async getActiveSessionsByUserIdAndToken(userId: number, token: string) {
+    return this.prisma.session.findFirst({
+      where: { userId, refreshToken: token, revokedAt: null },
+      omit: { refreshToken: true },
+    });
+  }
+
   async getActiveSession(
     refreshToken: string,
     userId: number,

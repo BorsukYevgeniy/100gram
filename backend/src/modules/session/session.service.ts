@@ -49,6 +49,16 @@ export class SessionService {
     return sessions;
   }
 
+  async getActiveSessionByUserIdAndToken(userId: number, token: string) {
+    const sessions = await this.sessionRepo.getActiveSessionsByUserIdAndToken(
+      userId,
+      token,
+    );
+
+    this.logger.debug({ userId }, 'Active sessions fetched');
+    return sessions;
+  }
+
   async getActiveSession(
     refreshToken: string,
     userId: number,
