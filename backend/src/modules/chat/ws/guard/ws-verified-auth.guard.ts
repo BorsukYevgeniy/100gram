@@ -12,6 +12,7 @@ export class WsVerifiedAuthGuard implements CanActivate {
     const client = context.switchToWs().getClient<Socket>();
 
     const cookie = client.handshake.headers.cookie;
+    const deviceId = client.handshake.headers.cookie['device_id'];
 
     if (!cookie) {
       throw new WsException('Unauthorized');
@@ -30,6 +31,7 @@ export class WsVerifiedAuthGuard implements CanActivate {
     }
 
     client.data.user = payload;
+    client.data.deviceId = deviceId;
 
     return true;
   }

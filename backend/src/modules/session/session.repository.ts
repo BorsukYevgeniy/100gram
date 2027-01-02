@@ -58,6 +58,19 @@ export class SessionRepository {
     });
   }
 
+  async revokeSessionsByUserIdAndDeviceId(userId: number, deviceId: number) {
+    return this.prisma.session.updateMany({
+      where: {
+        userId,
+        deviceId,
+        revokedAt: null,
+      },
+      data: {
+        revokedAt: new Date(),
+      },
+    });
+  }
+
   async updateSessionToken(
     userId: number,
     deviceId: number,

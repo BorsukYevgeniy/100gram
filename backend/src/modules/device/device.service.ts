@@ -3,15 +3,19 @@ import { PinoLogger } from 'nestjs-pino';
 import { DeviceRepository } from './device.repository';
 import { CreateDeviceDto } from './dto/create-device.dto';
 
+import { EventEmitter2 } from '@nestjs/event-emitter';
 import { UAParser } from 'ua-parser-js';
 import { Device, UserDevice } from '../../../generated/prisma/browser';
 import { DeviceType } from '../../../generated/prisma/enums';
+import { SessionService } from '../session/session.service';
 
 @Injectable()
 export class DeviceService {
   constructor(
     private readonly deviceRepo: DeviceRepository,
+    private readonly session: SessionService,
     private readonly logger: PinoLogger,
+    private readonly event: EventEmitter2,
   ) {
     this.logger.setContext(DeviceService.name);
   }
@@ -88,16 +92,28 @@ export class DeviceService {
     return userDevice;
   }
 
-  async revokeDeviceFromUser(
-    userId: number,
-    deviceId: number,
-  ): Promise<UserDevice> {
+  async revokeDeviceAndSessions(userId: number, deviceId: number) {
     const userDevice = await this.deviceRepo.revokeDeviceFromUser(
       userId,
       deviceId,
     );
 
+    await this.session.revokeSessionsByUserIdAndDeviceId(userId, deviceId);
+
+    this.event.emit('device.revoked', { userId, deviceId });
+
     this.logger.info({ userId, deviceId }, 'Device revoked from user');
+    return userDevice;
+  }
+
+  async revokeAllDevicesAndSessions(userId: number) {
+    const userDevice = await this.deviceRepo.revokeDevicesFromUser(userId);
+
+    await this.session.revokeSessionsByUserId(userId);
+
+    this.event.emit('allSessions.revoked', { userId });
+
+    this.logger.info({ userId }, 'All devices revoked from user');
     return userDevice;
   }
 }

@@ -81,6 +81,23 @@ export class SessionService {
     return result;
   }
 
+  async revokeSessionsByUserIdAndDeviceId(userId: number, deviceId: number) {
+    const result = await this.sessionRepo.revokeSessionsByUserIdAndDeviceId(
+      userId,
+      deviceId,
+    );
+
+    if (result.count === 0) {
+      this.logger.warn({ userId }, 'No active sessions found to revoke');
+    } else {
+      this.logger.info(
+        { userId, count: result.count },
+        'All user sessions revoked',
+      );
+    }
+    return result;
+  }
+
   async updateSessionToken(
     userId: number,
     deviceId: number,

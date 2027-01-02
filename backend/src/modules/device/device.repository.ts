@@ -8,7 +8,7 @@ export class DeviceRepository {
 
   async getConnectedDevices(userId: number) {
     return this.prisma.device.findMany({
-      where: { users: { some: { userId } } },
+      where: { users: { some: { userId, revokedAt: null } } },
     });
   }
 
@@ -20,7 +20,7 @@ export class DeviceRepository {
 
   async findUserDevice(userId: number, deviceId: number) {
     return this.prisma.userDevice.findUnique({
-      where: { userId_deviceId: { userId, deviceId } },
+      where: { userId_deviceId: { userId, deviceId, revokedAt: null } },
     });
   }
 
@@ -46,8 +46,15 @@ export class DeviceRepository {
   }
 
   async revokeDeviceFromUser(userId: number, deviceId: number) {
-    return this.prisma.userDevice.update({
-      where: { userId_deviceId: { userId, deviceId } },
+    return this.prisma.userDevice.updateMany({
+      where: { userId, deviceId, revokedAt: null },
+      data: { revokedAt: new Date() },
+    });
+  }
+
+  async revokeDevicesFromUser(userId: number) {
+    return this.prisma.userDevice.updateMany({
+      where: { userId, revokedAt: null },
       data: { revokedAt: new Date() },
     });
   }

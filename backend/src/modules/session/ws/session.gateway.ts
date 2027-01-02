@@ -1,24 +1,20 @@
 import { Inject, UseFilters, UseGuards, UsePipes } from '@nestjs/common';
 import { ConfigType } from '@nestjs/config';
+import { OnEvent } from '@nestjs/event-emitter';
 import {
-  MessageBody,
   OnGatewayConnection,
   OnGatewayDisconnect,
   OnGatewayInit,
-  SubscribeMessage,
   WebSocketGateway,
   WebSocketServer,
 } from '@nestjs/websockets';
-import { Server } from 'http';
 import { PinoLogger } from 'nestjs-pino';
+import { Socket, Server as SocketIOServer } from 'socket.io';
+
 import appConfig from '../../../config/app.config';
 import { HttpToWsExceptionsFilter } from '../../chat/ws/exception-filter/ws-exception.filter';
 import { WsVerifiedAuthGuard } from '../../chat/ws/guard/ws-verified-auth.guard';
 import WsValidationPipe from '../../chat/ws/pipe/ws-validation.pipe';
-
-import { Socket } from 'socket.io';
-
-import { OnEvent } from '@nestjs/event-emitter';
 
 @WebSocketGateway({
   cors: {
@@ -32,11 +28,14 @@ import { OnEvent } from '@nestjs/event-emitter';
 @UseFilters(HttpToWsExceptionsFilter)
 export class SessionGateway
   implements
-    OnGatewayInit<Server>,
+    OnGatewayInit<SocketIOServer>,
     OnGatewayConnection<Socket>,
     OnGatewayDisconnect<Socket>
 {
-  private readonly devices: Map<number, Set<Socket>> = new Map();
+  private readonly devices = new Map<string, Set<Socket>>();
+
+  @WebSocketServer()
+  server: SocketIOServer;
 
   constructor(
     @Inject(appConfig.KEY)
@@ -45,90 +44,90 @@ export class SessionGateway
   ) {}
 
   afterInit() {
-    this.logger.debug(
-      `WebSocket initialized on ws://localhost:${this.appConf.appPort}`,
-    );
+    this.logger.debug(`WebSocket initialized on port ${this.appConf.appPort}`);
   }
 
   handleConnection(client: Socket) {
-    const deviceId = client.data.deviceId;
+    const { user, deviceId } = client.data;
+    const { userId } = user;
 
-    if (!this.devices.has(deviceId)) {
-      this.devices.set(deviceId, new Set());
+    if (!userId || !deviceId) {
+      client.disconnect(true);
+      return;
     }
 
-    this.devices.get(deviceId)!.add(client);
+    const key = `${userId}:${deviceId}`;
 
-    this.logger.debug({ clientId: client.id, deviceId }, 'Client connected');
+    if (!this.devices.has(key)) {
+      this.devices.set(key, new Set());
+    }
+
+    this.devices.get(key)!.add(client);
+
+    this.logger.debug(
+      { clientId: client.id, userId, deviceId },
+      'Client connected',
+    );
   }
 
   handleDisconnect(client: Socket) {
-    const deviceId = client.data.deviceId;
-    const connections = this.devices.get(deviceId);
+    const { user, deviceId } = client.data;
+    const { userId } = user;
+
+    if (!userId || !deviceId) return;
+
+    const key = `${userId}:${deviceId}`;
+    const connections = this.devices.get(key);
 
     if (!connections) return;
 
     connections.delete(client);
 
     if (connections.size === 0) {
-      this.devices.delete(deviceId);
+      this.devices.delete(key);
     }
   }
 
-  @WebSocketServer()
-  server: Server;
-
-  @SubscribeMessage('revokeSession')
-  async handleRevokeSession(@MessageBody() deviceId: number) {
-    await this.disconnectDevice(deviceId);
+  @OnEvent('device.revoked')
+  handleDeviceRevoked(payload: { userId: number; deviceId: number }) {
+    this.disconnectDevice(payload.userId, payload.deviceId);
   }
 
-  @OnEvent('session.revoked')
-  async handleDeviceRevoked(payload: { deviceId: number }) {
-    await this.disconnectDevice(payload.deviceId);
+  @OnEvent('allSessions.revoked')
+  handleAllSessionsRevoked(payload: { userId: number }) {
+    this.disconnectAllDevicesForUser(payload.userId);
   }
 
-  private async disconnectDevice(deviceId: number) {
-    const connections = this.devices.get(deviceId);
+  private disconnectDevice(userId: number, deviceId: number) {
+    const key = `${userId}:${deviceId}`;
+    const connections = this.devices.get(key);
 
     if (!connections) return;
 
     for (const client of connections) {
-      client.emit('sessionRevoked', { deviceId });
+      client.emit('deviceRevoked', { deviceId });
       client.disconnect(true);
     }
 
-    this.devices.delete(deviceId);
-  }
+    this.devices.delete(key);
 
-  @SubscribeMessage('revokeAllSessions')
-  async handleRevokeAllSessions(@MessageBody() userId: number) {
-    this.disconnectAllDevicesForUser(userId);
-  }
-
-  @OnEvent('allSessions.revoked')
-  async handleAllSessionsRevoked(payload: { userId: number }) {
-    this.disconnectAllDevicesForUser(payload.userId);
+    this.logger.info({ userId, deviceId }, 'Device disconnected');
   }
 
   private disconnectAllDevicesForUser(userId: number) {
-    for (const [deviceId, connections] of this.devices) {
-      const remaining = new Set<Socket>();
+    for (const [key, connections] of this.devices) {
+      const [connectedUserId] = key.split(':').map(Number);
+
+      if (connectedUserId !== userId) continue;
 
       for (const client of connections) {
-        if (client.data.userId === userId) {
-          client.emit('sessionRevoked', { deviceId });
-          client.disconnect(true);
-        } else {
-          remaining.add(client);
-        }
+        client.emit('sessionRevoked');
+        client.disconnect(true);
       }
 
-      if (remaining.size > 0) {
-        this.devices.set(deviceId, remaining);
-      } else {
-        this.devices.delete(deviceId);
-      }
+      this.devices.delete(key);
     }
+
+    this.logger.info({ userId }, 'All user devices disconnected');
   }
 }
