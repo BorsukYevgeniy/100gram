@@ -177,6 +177,10 @@ export class AuthService {
   }
 
   async logout(token: string, userId: number, deviceId: number) {
+    if (!Number.isSafeInteger(deviceId) || deviceId <= 0) {
+      throw new UnauthorizedException();
+    }
+
     await this.tokenService.deleteToken(token);
 
     this.eventEmitter.emit('session.revoked', {
@@ -198,19 +202,27 @@ export class AuthService {
   }
 
   async refresh(token: string, deviceId: number): Promise<TokenPair> {
+    if (!Number.isSafeInteger(deviceId) || deviceId <= 0) {
+      throw new UnauthorizedException();
+    }
+
     try {
-      const { userId: id } = await this.tokenService.verifyRefreshToken(token);
+      const { userId } = await this.tokenService.verifyRefreshToken(token);
 
       const deviceLinking = await this.deviceService.checkDeviceLinking(
-        id,
+        userId,
         deviceId,
       );
 
-      const session = await this.sessionService.getActiveSessionsByToken(token);
+      const session = await this.sessionService.getActiveSessions(
+        token,
+        userId,
+        deviceId,
+      );
 
       if (session.length === 0 || !deviceLinking) {
         this.logger.warn(
-          { userId: id, deviceId },
+          { userId: userId, deviceId },
           'Attempt to refresh token for revoked or non-existent device',
         );
         throw new UnauthorizedException(
@@ -218,21 +230,22 @@ export class AuthService {
         );
       }
 
-      const userTokens = await this.tokenService.getUserTokens(id);
+      const userTokens = await this.tokenService.getUserTokens(userId);
       const isTokenValid = userTokens.some((u) => u.token === token);
 
       if (!isTokenValid) {
-        this.logger.warn({ userId: id }, 'Invalid refresh token');
+        this.logger.warn({ userId: userId }, 'Invalid refresh token');
         throw new UnauthorizedException(
           'You must be authorized to access this resource',
         );
       }
 
-      const { role, isVerified } = await this.userService.findFullUserById(id);
+      const { role, isVerified } =
+        await this.userService.findFullUserById(userId);
 
-      this.logger.info({ userId: id, role, isVerified }, 'Token refreshed');
+      this.logger.info({ userId: userId, role, isVerified }, 'Token refreshed');
 
-      return this.tokenService.update(id, role, isVerified, token);
+      return this.tokenService.update(userId, role, isVerified, token);
     } catch (e) {
       if (e instanceof JsonWebTokenError) {
         throw new UnauthorizedException(

@@ -11,9 +11,13 @@ export class SessionRepository {
     });
   }
 
-  async getActiveSessionsByToken(refreshToken: string) {
+  async getActiveSessions(
+    refreshToken: string,
+    userId: number,
+    deviceId: number,
+  ) {
     return this.prisma.session.findMany({
-      where: { refreshToken, revokedAt: null },
+      where: { refreshToken, userId, revokedAt: null, deviceId },
     });
   }
 
