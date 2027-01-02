@@ -1,20 +1,45 @@
 import { Injectable } from '@nestjs/common';
+import { PinoLogger } from 'nestjs-pino';
 import { SessionRepository } from './session.repository';
 
 @Injectable()
 export class SessionService {
-  constructor(private readonly sessionRepo: SessionRepository) {}
+  constructor(
+    private readonly sessionRepo: SessionRepository,
+    private readonly logger: PinoLogger,
+  ) {
+    this.logger.setContext(SessionService.name);
+  }
 
   async createSession(userId: number, deviceId: number, token: string) {
-    return this.sessionRepo.createSession(userId, deviceId, token);
+    const session = await this.sessionRepo.createSession(
+      userId,
+      deviceId,
+      token,
+    );
+
+    this.logger.info({ userId, deviceId }, 'Session created');
+    return session;
   }
 
   async revokeSession(userId: number, deviceId: number) {
-    return this.sessionRepo.revokeSession(userId, deviceId);
+    const result = await this.sessionRepo.revokeSession(userId, deviceId);
+
+    this.logger.info(
+      { userId, deviceId, count: result.count },
+      'Session revoked',
+    );
+    return result;
   }
 
   async getActiveSessionsByUserId(userId: number) {
-    return this.sessionRepo.getActiveSessionsByUserId(userId);
+    const sessions = await this.sessionRepo.getActiveSessionsByUserId(userId);
+
+    this.logger.debug(
+      { userId, count: sessions.length },
+      'Active sessions fetched',
+    );
+    return sessions;
   }
 
   async getActiveSession(
@@ -22,11 +47,27 @@ export class SessionService {
     userId: number,
     deviceId: number,
   ) {
-    return this.sessionRepo.getActiveSession(refreshToken, userId, deviceId);
+    const session = await this.sessionRepo.getActiveSession(
+      refreshToken,
+      userId,
+      deviceId,
+    );
+
+    this.logger.debug(
+      { userId, deviceId, found: Boolean(session) },
+      'Active session fetched',
+    );
+    return session;
   }
 
   async revokeSessionsByUserId(userId: number) {
-    return this.sessionRepo.revokeSessionsByUserId(userId);
+    const result = await this.sessionRepo.revokeSessionsByUserId(userId);
+
+    this.logger.info(
+      { userId, count: result.count },
+      'All user sessions revoked',
+    );
+    return result;
   }
 
   async updateSessionToken(
@@ -35,11 +76,17 @@ export class SessionService {
     oldToken: string,
     newToken: string,
   ) {
-    return this.sessionRepo.updateSessionToken(
+    const result = await this.sessionRepo.updateSessionToken(
       userId,
       deviceId,
       oldToken,
       newToken,
     );
+
+    this.logger.info(
+      { userId, deviceId, count: result.count },
+      'Session token updated',
+    );
+    return result;
   }
 }

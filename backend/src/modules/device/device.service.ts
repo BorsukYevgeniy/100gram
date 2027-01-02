@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { PinoLogger } from 'nestjs-pino';
 import { DeviceRepository } from './device.repository';
 import { CreateDeviceDto } from './dto/create-device.dto';
 
@@ -8,7 +9,12 @@ import { DeviceType } from '../../../generated/prisma/enums';
 
 @Injectable()
 export class DeviceService {
-  constructor(private readonly deviceRepo: DeviceRepository) {}
+  constructor(
+    private readonly deviceRepo: DeviceRepository,
+    private readonly logger: PinoLogger,
+  ) {
+    this.logger.setContext(DeviceService.name);
+  }
 
   private parseUserAgent(ip: string, userAgent: string): CreateDeviceDto {
     const { device } = UAParser(userAgent);
@@ -32,33 +38,63 @@ export class DeviceService {
   }
 
   async getConnectedDevices(userId: number): Promise<Device[]> {
-    return this.deviceRepo.getConnectedDevices(userId);
+    const devices = await this.deviceRepo.getConnectedDevices(userId);
+
+    this.logger.debug(
+      { userId, count: devices.length },
+      'Connected devices fetched',
+    );
+    return devices;
   }
 
   async createDevice(dto: CreateDeviceDto): Promise<Device> {
     const parsedDto = this.parseUserAgent(dto.ip, dto.userAgent);
-    return this.deviceRepo.createDevice(parsedDto);
+    const device = await this.deviceRepo.createDevice(parsedDto);
+
+    this.logger.info(
+      { deviceId: device.id, deviceType: device.deviceType },
+      'Device created',
+    );
+    return device;
   }
 
   async addDeviceToUser(userId: number, deviceId: number): Promise<UserDevice> {
-    return this.deviceRepo.addDeviceToUser(userId, deviceId);
+    const userDevice = await this.deviceRepo.addDeviceToUser(userId, deviceId);
+
+    this.logger.info({ userId, deviceId }, 'Device linked to user');
+    return userDevice;
   }
 
   async checkDeviceExists(id: number): Promise<Device | null> {
-    return this.deviceRepo.findDeviceById(id);
+    const device = await this.deviceRepo.findDeviceById(id);
+
+    this.logger.debug({ deviceId: id, found: Boolean(device) }, 'Device checked');
+    return device;
   }
 
   async checkDeviceLinking(
     userId: number,
     deviceId: number,
   ): Promise<UserDevice | null> {
-    return this.deviceRepo.findUserDevice(userId, deviceId);
+    const userDevice = await this.deviceRepo.findUserDevice(userId, deviceId);
+
+    this.logger.debug(
+      { userId, deviceId, linked: Boolean(userDevice) },
+      'User device link checked',
+    );
+    return userDevice;
   }
 
   async revokeDeviceFromUser(
     userId: number,
     deviceId: number,
   ): Promise<UserDevice> {
-    return this.deviceRepo.revokeDeviceFromUser(userId, deviceId);
+    const userDevice = await this.deviceRepo.revokeDeviceFromUser(
+      userId,
+      deviceId,
+    );
+
+    this.logger.info({ userId, deviceId }, 'Device revoked from user');
+    return userDevice;
   }
 }
