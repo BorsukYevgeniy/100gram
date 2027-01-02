@@ -214,15 +214,15 @@ export class AuthService {
         deviceId,
       );
 
-      const session = await this.sessionService.getActiveSessions(
+      const session = await this.sessionService.getActiveSession(
         token,
         userId,
         deviceId,
       );
 
-      if (session.length === 0 || !deviceLinking) {
+      if (!session || !deviceLinking) {
         this.logger.warn(
-          { userId: userId, deviceId },
+          { userId, deviceId },
           'Attempt to refresh token for revoked or non-existent device',
         );
         throw new UnauthorizedException(
@@ -234,7 +234,7 @@ export class AuthService {
       const isTokenValid = userTokens.some((u) => u.token === token);
 
       if (!isTokenValid) {
-        this.logger.warn({ userId: userId }, 'Invalid refresh token');
+        this.logger.warn({ userId }, 'Invalid refresh token');
         throw new UnauthorizedException(
           'You must be authorized to access this resource',
         );
@@ -243,9 +243,23 @@ export class AuthService {
       const { role, isVerified } =
         await this.userService.findFullUserById(userId);
 
-      this.logger.info({ userId: userId, role, isVerified }, 'Token refreshed');
+      this.logger.info({ userId, role, isVerified }, 'Token refreshed');
 
-      return this.tokenService.update(userId, role, isVerified, token);
+      const updatedTokens = await this.tokenService.update(
+        userId,
+        role,
+        isVerified,
+        token,
+      );
+
+      await this.sessionService.updateSessionToken(
+        userId,
+        deviceId,
+        token,
+        updatedTokens.refreshToken,
+      );
+
+      return updatedTokens;
     } catch (e) {
       if (e instanceof JsonWebTokenError) {
         throw new UnauthorizedException(

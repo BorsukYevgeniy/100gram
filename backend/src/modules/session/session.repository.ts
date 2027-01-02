@@ -11,12 +11,12 @@ export class SessionRepository {
     });
   }
 
-  async getActiveSessions(
+  async getActiveSession(
     refreshToken: string,
     userId: number,
     deviceId: number,
   ) {
-    return this.prisma.session.findMany({
+    return this.prisma.session.findFirst({
       where: { refreshToken, userId, revokedAt: null, deviceId },
     });
   }
@@ -53,6 +53,25 @@ export class SessionRepository {
       },
       data: {
         revokedAt: new Date(),
+      },
+    });
+  }
+
+  async updateSessionToken(
+    userId: number,
+    deviceId: number,
+    oldToken: string,
+    newToken: string,
+  ) {
+    return this.prisma.session.updateMany({
+      where: {
+        userId,
+        deviceId,
+        revokedAt: null,
+        refreshToken: oldToken,
+      },
+      data: {
+        refreshToken: newToken,
       },
     });
   }
