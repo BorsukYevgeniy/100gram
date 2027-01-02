@@ -114,12 +114,6 @@ export class AuthService {
       'User logged in successfully',
     );
 
-    const tokens = await this.tokenService.generateTokens(
-      user.id,
-      user.role,
-      user.isVerified,
-    );
-
     let device = deviceId
       ? await this.deviceService.checkDeviceExists(deviceId)
       : null;
@@ -136,6 +130,12 @@ export class AuthService {
     if (!deviceLinking) {
       await this.deviceService.addDeviceToUser(user.id, device.id);
     }
+
+    const tokens = await this.tokenService.generateTokens(
+      user.id,
+      user.role,
+      user.isVerified,
+    );
 
     await this.sessionService.createSession(
       user.id,
@@ -180,12 +180,15 @@ export class AuthService {
     }
 
     await this.tokenService.deleteToken(token);
+    await this.deviceService.revokeDeviceAndSessions(userId, deviceId);
 
     this.logger.info({ userId }, 'User logged out');
   }
 
   async logoutAll(userId: number) {
     await this.tokenService.deleteAllUserTokens(userId);
+
+    await this.deviceService.revokeAllDevicesAndSessions(userId);
 
     this.logger.info({ userId }, 'User logged out from all devices');
   }

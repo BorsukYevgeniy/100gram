@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { ForbiddenException, Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { DeviceRepository } from './device.repository';
 import { CreateDeviceDto } from './dto/create-device.dto';
@@ -89,6 +89,11 @@ export class DeviceService {
       { userId, deviceId, linked: Boolean(userDevice) },
       'User device link checked',
     );
+
+    if (userDevice.revokedAt) {
+      throw new ForbiddenException('Device has been revoked');
+    }
+
     return userDevice;
   }
 
@@ -104,6 +109,10 @@ export class DeviceService {
 
     this.logger.info({ userId, deviceId }, 'Device revoked from user');
     return userDevice;
+  }
+
+  async findDeviceByUserId(userId: number) {
+    return this.findDeviceByUserId(userId);
   }
 
   async revokeAllDevicesAndSessions(userId: number) {

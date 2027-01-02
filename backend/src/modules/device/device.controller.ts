@@ -1,5 +1,5 @@
 import {
-  Injectable,
+  Controller,
   Param,
   ParseIntPipe,
   Patch,
@@ -10,7 +10,7 @@ import { CurrentUser } from '../auth/decorator/current-user.decorator';
 import { VerifiedUserGuard } from '../auth/guards/verified-user.guard';
 import { DeviceService } from './device.service';
 
-@Injectable()
+@Controller('devices')
 @UseGuards(VerifiedUserGuard)
 export class DeviceController {
   constructor(private readonly device: DeviceService) {}
