@@ -8,6 +8,7 @@ import appConfig from '../../config/app.config';
 import googleOauthConfig from '../../config/google-oauth.config';
 import throttlerConfig from '../../config/throttler.config';
 import { DeviceModule } from '../device/device.module';
+import { SessionModule } from '../session/session.module';
 import { TokenModule } from '../token/token.module';
 import { UserModule } from '../user/user.module';
 import { AuthController } from './auth.controller';
@@ -24,6 +25,7 @@ import { GoogleStrategy } from './strategies/google.strategy';
     UserModule,
     MailModule,
     DeviceModule,
+    SessionModule,
     ThrottlerModule.forRootAsync({
       imports: [ConfigModule.forFeature(throttlerConfig)],
       inject: [throttlerConfig.KEY],

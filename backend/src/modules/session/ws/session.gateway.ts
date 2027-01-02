@@ -16,7 +16,7 @@ import { WsVerifiedAuthGuard } from '../../chat/ws/guard/ws-verified-auth.guard'
 import WsValidationPipe from '../../chat/ws/pipe/ws-validation.pipe';
 
 import { Socket } from 'socket.io';
-import { DeviceService } from '../device.service';
+import { SessionService } from '../session.service';
 
 @WebSocketGateway({
   cors: {
@@ -28,7 +28,7 @@ import { DeviceService } from '../device.service';
 @UseGuards(WsVerifiedAuthGuard)
 @UsePipes(WsValidationPipe)
 @UseFilters(HttpToWsExceptionsFilter)
-export class ChatGateway
+export class SessionGateway
   implements
     OnGatewayInit<Server>,
     OnGatewayConnection<Socket>,
@@ -40,7 +40,7 @@ export class ChatGateway
     @Inject(appConfig.KEY)
     private readonly appConf: ConfigType<typeof appConfig>,
     private readonly logger: PinoLogger,
-    private readonly deviceService: DeviceService,
+    private readonly session: SessionService,
   ) {}
 
   afterInit() {
@@ -77,19 +77,16 @@ export class ChatGateway
   @WebSocketServer()
   server: Server;
 
-  @SubscribeMessage('revokeDevice')
-  async revokeDevice(deviceId: number) {
+  @SubscribeMessage('revokeSession')
+  async revokeSession(deviceId: number) {
     const connections = this.devices.get(deviceId);
 
     if (!connections) return;
 
     for (const client of connections) {
-      await this.deviceService.revokeDeviceFromUser(
-        client.data.userId,
-        deviceId,
-      );
+      await this.session.revokeSession(client.data.userId, deviceId);
 
-      client.emit('deviceRevoked', { deviceId });
+      client.emit('sessionRevoked', { deviceId });
       client.disconnect(true);
     }
 

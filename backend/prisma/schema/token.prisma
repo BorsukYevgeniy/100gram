@@ -3,6 +3,7 @@ model Token {
   token     String   @unique
   expiresAt DateTime @db.Timestamptz
 
-  userId Int
-  user   User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId  Int
+  user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  session Session?
 }

@@ -51,11 +51,4 @@ export class DeviceRepository {
       data: { revokedAt: new Date() },
     });
   }
-
-  async activateDeviceForUser(userId: number, deviceId: number) {
-    return this.prisma.userDevice.update({
-      where: { userId_deviceId: { userId, deviceId } },
-      data: { revokedAt: null, connectedAt: new Date() },
-    });
-  }
 }

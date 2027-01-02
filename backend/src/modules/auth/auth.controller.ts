@@ -47,7 +47,12 @@ export class AuthController {
     @Req() req: AuthRequest,
     @Res() res: Response,
   ): Promise<void> {
-    const tokens = await this.authService.loginById(req.user.userId);
+    const deviceIdFromCookie = Number(req.cookies.device_id) || null;
+
+    const tokens = await this.authService.loginById(
+      req.user.userId,
+      deviceIdFromCookie,
+    );
 
     this.setTokenCookie(res, tokens);
   }

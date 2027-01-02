@@ -61,11 +61,4 @@ export class DeviceService {
   ): Promise<UserDevice> {
     return this.deviceRepo.revokeDeviceFromUser(userId, deviceId);
   }
-
-  async activateDeviceForUser(
-    userId: number,
-    deviceId: number,
-  ): Promise<UserDevice> {
-    return this.deviceRepo.activateDeviceForUser(userId, deviceId);
-  }
 }

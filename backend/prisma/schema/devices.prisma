@@ -6,7 +6,8 @@ model Device {
   deviceName String?
   deviceType DeviceType @default(UNKNOWN)
 
-  users UserDevice[]
+  users    UserDevice[]
+  sessions Session[]
 }
 
 enum DeviceType {

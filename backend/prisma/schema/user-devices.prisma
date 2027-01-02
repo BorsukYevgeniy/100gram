@@ -5,8 +5,7 @@ model UserDevice {
   user   User   @relation(fields: [userId], references: [id])
   device Device @relation(fields: [deviceId], references: [id])
 
-  revokedAt   DateTime? @db.Timestamptz()
-  connectedAt DateTime  @default(now()) @db.Timestamptz()
+  revokedAt DateTime? @db.Timestamptz()
 
   @@id([userId, deviceId])
 }

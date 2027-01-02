@@ -1,0 +1,15 @@
+model Session {
+  id Int @id @default(autoincrement())
+
+  userId Int
+  user   User @relation(fields: [userId], references: [id])
+
+  deviceId Int
+  device   Device @relation(fields: [deviceId], references: [id])
+
+  refreshToken String @unique
+  token        Token  @relation(fields: [refreshToken], references: [token], onDelete: Cascade)
+
+  createdAt DateTime  @default(now()) @db.Timestamptz()
+  revokedAt DateTime? @db.Timestamptz()
+}

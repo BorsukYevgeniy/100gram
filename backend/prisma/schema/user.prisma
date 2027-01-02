@@ -35,6 +35,7 @@ model User {
 
   savedMessages SavedMessage[]
   devices       UserDevice[]
+  sessions      Session[]
 }
 
 enum Role {

@@ -1,6 +1,5 @@
 import {
   BadRequestException,
-  ConflictException,
   Inject,
   Injectable,
   NotFoundException,
@@ -20,6 +19,7 @@ import { AccessTokenPayload, TokenPair } from '../../common/types';
 import authConfig from '../../config/auth.config';
 import { DeviceService } from '../device/device.service';
 import { CreateDeviceDto } from '../device/dto/create-device.dto';
+import { SessionService } from '../session/session.service';
 import { TokenService } from '../token/token.service';
 import { UserNoCredOtpVCode } from '../user/types/user.types';
 import { LoginDto } from './dto/login.dto';
@@ -35,6 +35,7 @@ export class AuthService {
     private readonly tokenService: TokenService,
     private readonly mailService: AuthMailService,
     private readonly deviceService: DeviceService,
+    private readonly sessionService: SessionService,
     private readonly logger: PinoLogger,
   ) {
     this.logger.setContext(AuthService.name);
@@ -57,10 +58,6 @@ export class AuthService {
       const existingDevice =
         await this.deviceService.checkDeviceExists(deviceId);
 
-      if (!existingDevice) {
-        throw new ConflictException('Invalid device ID');
-      }
-
       device = existingDevice;
     } else {
       device = await this.deviceService.createDevice(deviceDto);
@@ -80,14 +77,19 @@ export class AuthService {
 
     this.mailService.sendVerificationMail(user.email, user.verificationCode);
 
-    return {
-      tokens: await this.tokenService.generateTokens(
-        user.id,
-        user.role,
-        user.isVerified,
-      ),
-      deviceId: device.id,
-    };
+    const tokens = await this.tokenService.generateTokens(
+      user.id,
+      user.role,
+      user.isVerified,
+    );
+
+    await this.sessionService.createSession(
+      user.id,
+      device.id,
+      tokens.refreshToken,
+    );
+
+    return { tokens, deviceId: device.id };
   }
 
   async login(
@@ -107,6 +109,17 @@ export class AuthService {
       throw new BadRequestException('Invalid credentials');
     }
 
+    this.logger.info(
+      { userId: user.id, deviceId },
+      'User logged in successfully',
+    );
+
+    const tokens = await this.tokenService.generateTokens(
+      user.id,
+      user.role,
+      user.isVerified,
+    );
+
     let device = deviceId
       ? await this.deviceService.checkDeviceExists(deviceId)
       : null;
@@ -122,26 +135,18 @@ export class AuthService {
 
     if (!deviceLinking) {
       await this.deviceService.addDeviceToUser(user.id, device.id);
-    } else if (deviceLinking.revokedAt) {
-      await this.deviceService.activateDeviceForUser(user.id, device.id);
     }
 
-    this.logger.info(
-      { userId: user.id, deviceId: device.id },
-      'User logged in successfully',
+    await this.sessionService.createSession(
+      user.id,
+      device.id,
+      tokens.refreshToken,
     );
 
-    return {
-      deviceId: device.id,
-      tokens: await this.tokenService.generateTokens(
-        user.id,
-        user.role as Role,
-        user.isVerified,
-      ),
-    };
+    return { tokens, deviceId: device.id };
   }
 
-  async loginById(userId: number): Promise<TokenPair> {
+  async loginById(userId: number, deviceId: number | null): Promise<TokenPair> {
     const user = await this.userService.findFullUserById(userId);
 
     if (!user) {
@@ -154,11 +159,19 @@ export class AuthService {
       'User logged in by id successfully',
     );
 
-    return this.tokenService.generateTokens(
+    const tokens = await this.tokenService.generateTokens(
       user.id,
       user.role as Role,
       user.isVerified,
     );
+
+    await this.sessionService.createSession(
+      user.id,
+      deviceId,
+      tokens.refreshToken,
+    );
+
+    return tokens;
   }
 
   async logout(token: string, userId: number) {
@@ -180,7 +193,9 @@ export class AuthService {
         deviceId,
       );
 
-      if (!deviceLinking || deviceLinking.revokedAt) {
+      const session = await this.sessionService.getActiveSessionsByToken(token);
+
+      if (session.length === 0 || !deviceLinking) {
         this.logger.warn(
           { userId: id, deviceId },
           'Attempt to refresh token for revoked or non-existent device',
@@ -272,8 +287,6 @@ export class AuthService {
 
     if (!deviceLinking) {
       await this.deviceService.addDeviceToUser(createdUser.id, device.id);
-    } else if (deviceLinking.revokedAt) {
-      await this.deviceService.activateDeviceForUser(createdUser.id, device.id);
     }
 
     this.logger.info(
