@@ -87,12 +87,17 @@ export class AuthController {
   ) {
     const deviceId = Number(req.cookies.device_id) || null;
 
-    const tokens = await this.authService.login(dto, deviceId, {
-      ip,
-      userAgent,
-    });
+    const { tokens, deviceId: newDeviceId } = await this.authService.login(
+      dto,
+      deviceId,
+      {
+        ip,
+        userAgent,
+      },
+    );
 
     this.setTokenCookie(res, tokens);
+    this.setDeviceIdCookie(res, newDeviceId);
   }
 
   @AuthRoutesDocs.Logout()
@@ -139,11 +144,15 @@ export class AuthController {
   @HttpCode(HttpStatus.OK)
   async refresh(@Req() req: AuthRequest, @Res() res: Response): Promise<void> {
     const refreshTokenCookie = req.cookies.refresh_token;
+    const deviceIdCookie = req.cookies.device_id;
 
     if (!refreshTokenCookie)
       throw new UnauthorizedException('Refresh token is missing');
 
-    const tokens = await this.authService.refresh(refreshTokenCookie);
+    const tokens = await this.authService.refresh(
+      refreshTokenCookie,
+      deviceIdCookie,
+    );
 
     this.setTokenCookie(res, tokens);
   }

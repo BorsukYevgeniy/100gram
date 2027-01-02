@@ -31,6 +31,10 @@ export class DeviceService {
     return { ip, deviceType, userAgent, deviceName: device.model };
   }
 
+  async getConnectedDevices(userId: number): Promise<Device[]> {
+    return this.deviceRepo.getConnectedDevices(userId);
+  }
+
   async createDevice(dto: CreateDeviceDto): Promise<Device> {
     const parsedDto = this.parseUserAgent(dto.ip, dto.userAgent);
     return this.deviceRepo.createDevice(parsedDto);
@@ -49,5 +53,19 @@ export class DeviceService {
     deviceId: number,
   ): Promise<UserDevice | null> {
     return this.deviceRepo.findUserDevice(userId, deviceId);
+  }
+
+  async revokeDeviceFromUser(
+    userId: number,
+    deviceId: number,
+  ): Promise<UserDevice> {
+    return this.deviceRepo.revokeDeviceFromUser(userId, deviceId);
+  }
+
+  async activateDeviceForUser(
+    userId: number,
+    deviceId: number,
+  ): Promise<UserDevice> {
+    return this.deviceRepo.activateDeviceForUser(userId, deviceId);
   }
 }

@@ -6,6 +6,12 @@ import { CreateDeviceDto } from './dto/create-device.dto';
 export class DeviceRepository {
   constructor(private readonly prisma: PrismaService) {}
 
+  async getConnectedDevices(userId: number) {
+    return this.prisma.device.findMany({
+      where: { users: { some: { userId } } },
+    });
+  }
+
   async findDeviceById(id: number) {
     return this.prisma.device.findUnique({
       where: { id },
@@ -36,6 +42,20 @@ export class DeviceRepository {
         userId,
         deviceId,
       },
+    });
+  }
+
+  async revokeDeviceFromUser(userId: number, deviceId: number) {
+    return this.prisma.userDevice.update({
+      where: { userId_deviceId: { userId, deviceId } },
+      data: { revokedAt: new Date() },
+    });
+  }
+
+  async activateDeviceForUser(userId: number, deviceId: number) {
+    return this.prisma.userDevice.update({
+      where: { userId_deviceId: { userId, deviceId } },
+      data: { revokedAt: null, connectedAt: new Date() },
     });
   }
 }

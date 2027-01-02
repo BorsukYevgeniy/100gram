@@ -6,8 +6,6 @@ model Device {
   deviceName String?
   deviceType DeviceType @default(UNKNOWN)
 
-  revokedAt DateTime? @db.Timestamptz()
-
   users UserDevice[]
 }
 

@@ -94,7 +94,7 @@ export class AuthService {
     dto: LoginDto,
     deviceId: number | null,
     deviceDto: CreateDeviceDto,
-  ): Promise<TokenPair> {
+  ) {
     const user = await this.userService.findByEmail(dto.email);
 
     if (!user) {
@@ -122,6 +122,8 @@ export class AuthService {
 
     if (!deviceLinking) {
       await this.deviceService.addDeviceToUser(user.id, device.id);
+    } else if (deviceLinking.revokedAt) {
+      await this.deviceService.activateDeviceForUser(user.id, device.id);
     }
 
     this.logger.info(
@@ -129,11 +131,14 @@ export class AuthService {
       'User logged in successfully',
     );
 
-    return this.tokenService.generateTokens(
-      user.id,
-      user.role as Role,
-      user.isVerified,
-    );
+    return {
+      deviceId: device.id,
+      tokens: await this.tokenService.generateTokens(
+        user.id,
+        user.role as Role,
+        user.isVerified,
+      ),
+    };
   }
 
   async loginById(userId: number): Promise<TokenPair> {
@@ -166,9 +171,24 @@ export class AuthService {
     this.logger.info({ userId }, 'User logged out from all devices');
   }
 
-  async refresh(token: string): Promise<TokenPair> {
+  async refresh(token: string, deviceId: number): Promise<TokenPair> {
     try {
       const { userId: id } = await this.tokenService.verifyRefreshToken(token);
+
+      const deviceLinking = await this.deviceService.checkDeviceLinking(
+        id,
+        deviceId,
+      );
+
+      if (!deviceLinking || deviceLinking.revokedAt) {
+        this.logger.warn(
+          { userId: id, deviceId },
+          'Attempt to refresh token for revoked or non-existent device',
+        );
+        throw new UnauthorizedException(
+          'You must be authorized to access this resource',
+        );
+      }
 
       const userTokens = await this.tokenService.getUserTokens(id);
       const isTokenValid = userTokens.some((u) => u.token === token);
@@ -220,7 +240,11 @@ export class AuthService {
     return this.userService.verify(verificationCode);
   }
 
-  async validateGoogleUser(googleUser: CreateUserDto) {
+  async validateGoogleUser(
+    googleUser: CreateUserDto,
+    deviceId: number | null,
+    deviceDto: CreateDeviceDto,
+  ): Promise<User> {
     const user = await this.userService.findByEmail(googleUser.email);
 
     if (user) {
@@ -232,6 +256,25 @@ export class AuthService {
     }
 
     const createdUser = await this.userService.createGoogleUser(googleUser);
+
+    let device = deviceId
+      ? await this.deviceService.checkDeviceExists(deviceId)
+      : null;
+
+    if (!device) {
+      device = await this.deviceService.createDevice(deviceDto);
+    }
+
+    const deviceLinking = await this.deviceService.checkDeviceLinking(
+      createdUser.id,
+      device.id,
+    );
+
+    if (!deviceLinking) {
+      await this.deviceService.addDeviceToUser(createdUser.id, device.id);
+    } else if (deviceLinking.revokedAt) {
+      await this.deviceService.activateDeviceForUser(createdUser.id, device.id);
+    }
 
     this.logger.info(
       {
